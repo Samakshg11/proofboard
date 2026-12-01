@@ -1,10 +1,20 @@
 import type { GitHubProfileData, GitHubRepo } from "@/lib/github";
 import { accents, icons, type Project } from "@/lib/mock-data";
 
+function fallbackStory(repo: GitHubRepo): string {
+  if (repo.description) return repo.description;
+  const parts = [
+    repo.language ? `built in ${repo.language}` : null,
+    repo.topics.length ? `topics: ${repo.topics.slice(0, 3).join(", ")}` : null,
+    repo.stars ? `${repo.stars} stars` : null,
+  ].filter((item): item is string => Boolean(item));
+  return parts.length ? `Public GitHub project — ${parts.join(" · ")}.` : "Public repository on GitHub.";
+}
+
 export function toProject(repo: GitHubRepo, story: string | undefined, index: number): Project {
   return {
     title: repo.name,
-    story: story || repo.description || "Open-source work pulled from GitHub.",
+    story: story || fallbackStory(repo),
     stack: [repo.language, ...repo.topics.slice(0, 2)].filter((item): item is string => Boolean(item)),
     demoUrl: repo.homepage,
     repoUrl: repo.htmlUrl,

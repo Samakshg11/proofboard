@@ -33,6 +33,11 @@ describe("toProject", () => {
     expect(toProject(repo("a", "https://a.dev"), "I shipped this", 0).story).toBe("I shipped this");
     expect(toProject(repo("a"), undefined, 0).story).toBe("a description");
   });
+
+  it("uses repo metadata when no description or story exists", () => {
+    const bare = { ...repo("bare"), description: null };
+    expect(toProject(bare, undefined, 0).story).toContain("built in TypeScript");
+  });
 });
 
 describe("computeStats", () => {
