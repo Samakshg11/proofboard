@@ -7,3 +7,5 @@ node_modules
 coverage
 playwright-report
 data/profiles.json
+data/applications.json
+data/views.json

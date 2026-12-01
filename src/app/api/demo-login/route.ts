@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { SESSION_COOKIE, signSession } from "@/lib/session";
+
+export async function GET(request: Request) {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_LOGIN !== "true") {
+    return NextResponse.json({ error: "Demo login disabled" }, { status: 403 });
+  }
+
+  const username = new URL(request.url).searchParams.get("username")?.trim();
+  if (!username || !/^[a-zA-Z0-9-]{1,39}$/.test(username)) {
+    return NextResponse.json({ error: "Invalid username" }, { status: 400 });
+  }
+
+  const response = NextResponse.redirect(new URL(`/dashboard?username=${username}`, process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"));
+  response.cookies.set(SESSION_COOKIE, signSession(username), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7,
+  });
+  return response;
+}

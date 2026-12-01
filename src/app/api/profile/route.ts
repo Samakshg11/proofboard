@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchGitHubProfile } from "@/lib/github";
+import { cachedJson, rateLimit } from "@/lib/http";
+import { sessionUserFromRequest } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
+  if (!rateLimit(`profile:${ip}`, 60)) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
   const username = new URL(request.url).searchParams.get("username")?.trim() || "samakshg11";
 
   try {
@@ -14,7 +21,7 @@ export async function GET(request: Request) {
       getSavedProfile(username).catch(() => null),
     ]);
 
-    return NextResponse.json({
+    return cachedJson(request, {
       username: github.login,
       name: github.name,
       avatarUrl: github.avatarUrl,
@@ -23,6 +30,7 @@ export async function GET(request: Request) {
       repos: github.repos,
       mergedPrs: github.mergedPrs,
       heatmap: github.heatmap,
+      source: github.source,
       pinned: saved?.pinned ?? [],
     });
   } catch (error) {
@@ -44,18 +52,15 @@ const saveSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const user = sessionUserFromRequest(request);
+  if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+
   const parsed = saveSchema.safeParse(await request.json());
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  if (parsed.data.username !== user) {
+    return NextResponse.json({ error: "You can only edit your own profile" }, { status: 403 });
   }
 
-  try {
-    const saved = await saveSavedProfile(parsed.data.username, parsed.data.pinned);
-    return NextResponse.json({ ok: true, saved });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Could not save profile" },
-      { status: 500 },
-    );
-  }
+  const saved = await saveSavedProfile(user, parsed.data.pinned);
+  return NextResponse.json({ ok: true, saved });
 }
