@@ -2,39 +2,52 @@
 
 > A resume says you built something. ProofBoard shows it.
 
-One public link that proves what a developer shipped: live apps, real commits, merged PRs and one-line stories — pulled from GitHub instead of self-reported.
+A full product for proof-first job hunting: generate a public profile from GitHub, curate your best work, reach founders, and track every conversation.
 
-## Current state
+## Features
 
-- Public profile page renders real GitHub data (repos, merged PRs, activity heatmap)
-- Dashboard lets a developer choose pinned projects and write one-line stories
-- Curation persists locally in `data/profiles.json`, or in Postgres when `DATABASE_URL` is set
-- GitHub rate limits fall back to `data/snapshots/samakshg11.json` automatically
-- GitHub OAuth and Prisma schema are wired but not yet required for the core loop
+- **Public proof profile** at `/profile/[username]` — live demos, real commits, merged PRs, activity heatmap, OG previews
+- **Dashboard editor** — pin up to four repos, write one-line stories, get AI suggestions (Gemini optional, deterministic fallback)
+- **Application board** — companies, roles, statuses, follow-up reminders
+- **Profile analytics** — see how many founders opened your link
+- **Explore directory** — browse verified builders by username
+- **Auth** — GitHub OAuth when configured; demo login for local development
+- **API hardening** — ETag caching, rate limiting, session-scoped writes
+- **Offline snapshot** — GitHub rate limits fall back to `data/snapshots/samakshg11.json`
 
 ## Run locally
 
 ```bash
 npm install
-cp .env.example .env   # optional: DATABASE_URL and GITHUB_TOKEN improve limits
+npx prisma generate
 npm run dev
 ```
 
-- Landing: `http://localhost:3000`
-- Editor: `http://localhost:3000/dashboard?username=samakshg11`
-- Public profile: `http://localhost:3000/profile/samakshg11`
+- Landing: `/`
+- Editor: `/dashboard`
+- Profile: `/profile/samakshg11`
+- Directory: `/explore`
+- Health: `/api/health`
 
-Set `GITHUB_TOKEN` to raise the GitHub API limit from 60 to 5,000 requests/hour.
+For local editing, visit `/api/demo-login?username=samakshg11`.
 
-## Stack
+## Configuration (all optional)
 
-Next.js 15 · React 19 · TypeScript strict · Tailwind v4 · Octokit · Auth.js + GitHub OAuth · PostgreSQL + Prisma · MongoDB (planned activity stream) · Redis + BullMQ (planned jobs) · Vercel/Neon free tiers.
+| Variable | Purpose |
+|---|---|
+| `GITHUB_TOKEN` | Raise GitHub API limit from 60 to 5,000/hour |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Real GitHub OAuth sign-in |
+| `AUTH_SECRET` | Signs session cookies |
+| `DATABASE_URL` | Use Postgres instead of JSON file store |
+| `GEMINI_API_KEY` | AI-written proof lines |
+| `NEXT_PUBLIC_APP_URL` | Correct OAuth redirects when deployed |
+| `ALLOW_DEMO_LOGIN` | Enable demo login in production (default off) |
 
-## Cost
+## Scripts
 
-₹0 to start. The JSON store means you don't even need a database to try it.
+`npm run dev` · `npm run typecheck` · `npm test` · `npm run build`
 
 ## Docs
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — decisions, tradeoffs, scale path
-- [WEEK1.md](./WEEK1.md) — build checklist and status
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — system design, tradeoffs, scale path
+- [WEEK1.md](./WEEK1.md) — build status

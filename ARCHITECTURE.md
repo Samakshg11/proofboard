@@ -13,37 +13,43 @@
 |---|---|---|
 | Framework | Next.js App Router, SSR for public pages | Link previews and SEO work |
 | Source of truth | GitHub API via Octokit; curation stored separately | Real data, but rate-limited |
-| Curation store | Postgres via Prisma when configured, JSON file otherwise | Works locally with ₹0 setup |
-| Auth | GitHub OAuth via Auth.js with Prisma adapter | Needed before multi-user launch |
-| Caching | Redis + ETag planned; currently no cache | GitHub limits are the first bottleneck |
-| Jobs | BullMQ planned for sync and email | Eventual consistency |
-| Uploads | Presigned S3 planned | Stateless API |
-| Isolation | All queries scoped by username/user ID | Authorization at data layer |
-| Observability | Sentry + PostHog planned | Free tiers cover launch |
+| Store | JSON files locally, Postgres via Prisma when `DATABASE_URL` is set | Works with zero setup; swap later behind same interface |
+| Auth | Signed HttpOnly cookie; GitHub OAuth when configured | Demo login for local testing, real OAuth in production |
+| Caching | ETag + `Cache-Control` on public API, in-memory rate limits | Cheap, stateless; Redis is the next step |
+| AI | Gemini REST API with deterministic offline fallback | Never blocks the core flow |
+| Jobs | BullMQ planned for email digests | Eventual consistency |
+| Observability | `/api/health`, structured logs, Sentry planned | Free tiers cover launch |
+| Isolation | All writes scoped to the signed-in user | Authorization checked in every route |
 
 ## Data flow
 
 **Public profile**
-`GET /profile/[username]` → `fetchGitHubProfile(username)` → `getSavedProfile(username)` → merge pinned stories → SSR HTML with live links and OG metadata.
+`GET /profile/[username]` → GitHub (or snapshot) → saved curation → SSR HTML → record view.
 
 **Editor**
-`/dashboard` → `GET /api/profile?username=` → list repos → developer pins 3–4 and writes a story → `POST /api/profile` → store → public page reflects it.
+`/dashboard` → `GET /api/profile` → pin repos + one-line stories → `POST /api/profile` (session required) → public page updates.
+
+**Outreach**
+`/dashboard` → `GET/POST/PATCH/DELETE /api/applications` → statuses → `GET /api/reminders` flags stale applications and near deadlines.
 
 ## Failure modes
 
-- GitHub rate limited: public page falls back to `data/snapshots/<username>.json` and labels it as an offline snapshot.
-- No database: JSON file store handles curation.
-- GitHub event API down: heatmap renders empty.
+- GitHub rate limited: `data/snapshots/<username>.json` fallback, clearly labelled.
+- No database: JSON file store.
+- No Gemini key: template suggestions.
+- OAuth not configured: demo login locally, read-only browsing otherwise.
 
 ## What breaks at 10,000 users
 
-1. GitHub rate limit → shared token, queue, cache with TTL
-2. File store → Postgres only
-3. Page load → cached compiled profile + CDN
-4. Email → batched digests
+1. GitHub rate limit → shared token, queue, Redis cache with TTL
+2. In-memory rate limits → Redis
+3. File store → Postgres only
+4. Page load → cached compiled profile + CDN
+5. Email → batched digests
 
 ## Interview lines
 
 - "GitHub is the source of truth for activity; curation is a thin layer on top."
 - "I made the product work without a database first, then added Postgres behind the same interface."
-- "Sync and email move to a queue before the request path becomes slow."
+- "Writes are session-scoped, so no endpoint can edit someone else's profile."
+- "Public reads are cached with ETags; writes are authenticated and rate-limited."

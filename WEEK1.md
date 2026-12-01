@@ -1,15 +1,19 @@
-# Week 1 — checklist
+# Build status
 
-- [x] Scaffold, config, typecheck and production build
-- [x] Landing page and public profile UI with mock data
-- [x] GitHub data service (user, repos, merged PRs, activity heatmap)
-- [x] Curation store (JSON locally, Prisma/Postgres when configured)
-- [x] `GET/POST /api/profile`
-- [x] Dashboard editor: pin projects and write stories
-- [x] Public profile renders GitHub data (or offline snapshot) merged with curation
-- [ ] GitHub OAuth gating on the dashboard
-- [ ] Redis cache + ETag
-- [ ] Deploy to Vercel, send to 20 students, log objections in `VALIDATION.md`
+- [x] Next.js scaffold, strict TypeScript, Tailwind
+- [x] Landing page, public proof profile, explore directory
+- [x] GitHub data service with offline snapshot fallback
+- [x] Curation store (JSON / Postgres behind one interface)
+- [x] Dashboard editor with pinning and one-line stories
+- [x] AI story suggestions with offline fallback
+- [x] Application tracker with statuses and follow-up reminders
+- [x] Profile view analytics
+- [x] Session auth (GitHub OAuth + local demo login)
+- [x] ETag caching and rate limits on public APIs
+- [x] Health endpoint, unit tests, CI workflow
+- [ ] Redis queue + email digests
+- [ ] Stripe paid tier
+- [ ] Deploy and validate with 20 students
 
 ## Stop rule
 
