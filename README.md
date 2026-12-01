@@ -35,7 +35,7 @@ For local editing, visit `/api/demo-login?username=samakshg11`.
 
 | Variable | Purpose |
 |---|---|
-| `GITHUB_TOKEN` | Raise GitHub API limit from 60 to 5,000/hour |
+| `GITHUB_TOKEN` | Raise API limit to 5,000/hour and load the full contribution heatmap via GraphQL |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Real GitHub OAuth sign-in |
 | `AUTH_SECRET` | Signs session cookies |
 | `DATABASE_URL` | Use Postgres instead of JSON file store |

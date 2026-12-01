@@ -2,7 +2,15 @@ import { cn } from "@/lib/utils";
 
 const levels = ["bg-panel-2", "bg-accent/20", "bg-accent/40", "bg-accent/70", "bg-accent"];
 
-export function ActivityHeatmap({ days, label = "GitHub push activity, last 34 weeks" }: { days: number[]; label?: string }) {
+export function ActivityHeatmap({ days, label = "GitHub activity, last 34 weeks" }: { days: number[]; label?: string }) {
+  if (!days.length || days.every((day) => day === 0)) {
+    return (
+      <div className="mono rounded-xl border border-dashed border-line p-4 text-xs text-muted">
+        No activity data available for this period. Add GITHUB_TOKEN to load the full contribution calendar.
+      </div>
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
       <div className="grid grid-flow-col grid-rows-7 gap-1" role="img" aria-label={label}>

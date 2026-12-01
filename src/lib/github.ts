@@ -106,12 +106,69 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
   };
 }
 
+type ContributionDay = { date: string; contributionCount: number };
+type ContributionsResponse = {
+  user: {
+    contributionsCollection: {
+      contributionCalendar: {
+        weeks: { contributionDays: ContributionDay[] }[];
+      };
+    };
+  } | null;
+};
+
+const CONTRIBUTIONS_QUERY = `
+  query($login: String!, $from: DateTime!, $to: DateTime!) {
+    user(login: $login) {
+      contributionsCollection(from: $from, to: $to) {
+        contributionCalendar {
+          weeks {
+            contributionDays { date contributionCount }
+          }
+        }
+      }
+    }
+  }
+`;
+
+function toGrid(counts: Map<string, number>): number[] {
+  const total = 7 * 34;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  return Array.from({ length: total }, (_, i) => {
+    const date = new Date(today.getTime() - (total - 1 - i) * 86_400_000);
+    const count = counts.get(date.toISOString().slice(0, 10)) ?? 0;
+    return count === 0 ? 0 : count > 8 ? 4 : count > 5 ? 3 : count > 2 ? 2 : 1;
+  });
+}
+
 async function buildHeatmap(
   octokit: Octokit,
   username: string,
 ): Promise<number[]> {
-  const counts = new Map<string, number>();
+  // Preferred: full contribution calendar via GraphQL (needs a token).
+  if (process.env.GITHUB_TOKEN) {
+    try {
+      const data = await octokit.graphql<ContributionsResponse>(CONTRIBUTIONS_QUERY, {
+        login: username,
+        from: new Date(Date.now() - 34 * 7 * 86_400_000).toISOString(),
+        to: new Date().toISOString(),
+      });
+      const counts = new Map<string, number>();
+      for (const week of data.user?.contributionsCollection.contributionCalendar.weeks ?? []) {
+        for (const day of week.contributionDays) {
+          counts.set(day.date, day.contributionCount);
+        }
+      }
+      return toGrid(counts);
+    } catch {
+      // Fall through to public events.
+    }
+  }
 
+  // Fallback: recent public push events (roughly the last 90 days).
+  const counts = new Map<string, number>();
   try {
     const pages = await Promise.all([
       octokit.rest.activity.listPublicEventsForUser({ username, per_page: 100 }),
@@ -130,13 +187,5 @@ async function buildHeatmap(
     // Empty heatmap is acceptable — GitHub events are best-effort.
   }
 
-  const total = 7 * 34;
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-
-  return Array.from({ length: total }, (_, i) => {
-    const date = new Date(today.getTime() - (total - 1 - i) * 86_400_000);
-    const count = counts.get(date.toISOString().slice(0, 10)) ?? 0;
-    return count === 0 ? 0 : count > 8 ? 4 : count > 5 ? 3 : count > 2 ? 2 : 1;
-  });
+  return toGrid(counts);
 }

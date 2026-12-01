@@ -12,7 +12,7 @@
 | Topic | Decision | Tradeoff |
 |---|---|---|
 | Framework | Next.js App Router, SSR for public pages | Link previews and SEO work |
-| Source of truth | GitHub API via Octokit; curation stored separately | Real data, but rate-limited |
+| Source of truth | GitHub REST + GraphQL via Octokit; curation stored separately | GraphQL needs a token for the full contribution calendar; REST events are the ~90-day fallback |
 | Store | JSON files locally, Postgres via Prisma when `DATABASE_URL` is set | Works with zero setup; swap later behind same interface |
 | Auth | Signed HttpOnly cookie; GitHub OAuth when configured | Demo login for local testing, real OAuth in production |
 | Caching | ETag + `Cache-Control` on public API, in-memory rate limits | Cheap, stateless; Redis is the next step |
