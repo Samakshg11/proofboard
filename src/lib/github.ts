@@ -1,0 +1,127 @@
+import { Octokit } from "@octokit/rest";
+
+export type GitHubRepo = {
+  fullName: string;
+  name: string;
+  description: string | null;
+  htmlUrl: string;
+  homepage: string | null;
+  language: string | null;
+  topics: string[];
+  stars: number;
+  pushedAt: string | null;
+  fork: boolean;
+};
+
+export type GitHubProfileData = {
+  login: string;
+  name: string;
+  avatarUrl: string;
+  bio: string | null;
+  location: string | null;
+  repos: GitHubRepo[];
+  mergedPrs: number;
+  heatmap: number[];
+  fetchedAt: string;
+};
+
+function getClient() {
+  return new Octokit({ auth: process.env.GITHUB_TOKEN || undefined });
+}
+
+export async function fetchGitHubProfile(username: string): Promise<GitHubProfileData> {
+  const octokit = getClient();
+
+  let user: Awaited<ReturnType<typeof octokit.rest.users.getByUsername>>["data"] | null = null;
+  try {
+    user = (await octokit.rest.users.getByUsername({ username })).data;
+  } catch {
+    throw new Error(`GitHub user "${username}" not found or rate limited.`);
+  }
+
+  let repos: GitHubRepo[] = [];
+  try {
+    const result = await octokit.rest.repos.listForUser({
+      username,
+      sort: "pushed",
+      per_page: 30,
+      type: "owner",
+    });
+    repos = result.data
+      .filter((repo) => !repo.fork)
+      .map((repo) => ({
+        fullName: repo.full_name,
+        name: repo.name,
+        description: repo.description,
+        htmlUrl: repo.html_url,
+        homepage: repo.homepage || null,
+        language: repo.language ?? null,
+        topics: repo.topics ?? [],
+        stars: repo.stargazers_count ?? 0,
+        pushedAt: repo.pushed_at ?? null,
+        fork: repo.fork,
+      }));
+  } catch {
+    repos = [];
+  }
+
+  let mergedPrs = 0;
+  try {
+    const result = await octokit.rest.search.issuesAndPullRequests({
+      q: `is:pr is:merged author:${username}`,
+      per_page: 1,
+    });
+    mergedPrs = result.data.total_count;
+  } catch {
+    mergedPrs = 0;
+  }
+
+  const heatmap = await buildHeatmap(octokit, username);
+
+  return {
+    login: user.login,
+    name: user.name ?? user.login,
+    avatarUrl: user.avatar_url,
+    bio: user.bio,
+    location: user.location,
+    repos,
+    mergedPrs,
+    heatmap,
+    fetchedAt: new Date().toISOString(),
+  };
+}
+
+async function buildHeatmap(
+  octokit: Octokit,
+  username: string,
+): Promise<number[]> {
+  const counts = new Map<string, number>();
+
+  try {
+    const pages = await Promise.all([
+      octokit.rest.activity.listPublicEventsForUser({ username, per_page: 100 }),
+      octokit.rest.activity.listPublicEventsForUser({ username, per_page: 100, page: 2 }),
+      octokit.rest.activity.listPublicEventsForUser({ username, per_page: 100, page: 3 }),
+    ]);
+
+    for (const page of pages) {
+      for (const event of page.data) {
+        if (event.type !== "PushEvent" || !event.created_at) continue;
+        const key = event.created_at.slice(0, 10);
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+  } catch {
+    // Empty heatmap is acceptable — GitHub events are best-effort.
+  }
+
+  const total = 7 * 34;
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+
+  return Array.from({ length: total }, (_, i) => {
+    const date = new Date(today.getTime() - (total - 1 - i) * 86_400_000);
+    const count = counts.get(date.toISOString().slice(0, 10)) ?? 0;
+    return count === 0 ? 0 : count > 8 ? 4 : count > 5 ? 3 : count > 2 ? 2 : 1;
+  });
+}
