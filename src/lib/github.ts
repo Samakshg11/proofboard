@@ -57,12 +57,15 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
   try {
     const result = await octokit.rest.repos.listForUser({
       username,
-      sort: "pushed",
+      sort: "updated",
       per_page: 30,
       type: "owner",
     });
+    // Sort by star count descending so the most notable projects surface first.
+    // (Octokit only supports "name"|"pushed"|"updated"|"created" sort; we sort by stars afterward.)
     repos = result.data
       .filter((repo) => !repo.fork)
+      .sort((a, b) => (b.stargazers_count ?? 0) - (a.stargazers_count ?? 0))
       .map((repo) => ({
         fullName: repo.full_name,
         name: repo.name,
