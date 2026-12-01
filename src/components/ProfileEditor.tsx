@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2, Save, ExternalLink } from "lucide-react";
+import { Loader2, Save, ExternalLink, Sparkles } from "lucide-react";
 import type { GitHubRepo } from "@/lib/github";
 import type { PinnedProject } from "@/lib/store";
 
@@ -14,11 +14,12 @@ type ApiResponse = {
   pinned: PinnedProject[];
 };
 
-export function ProfileEditor({ initialUsername }: { initialUsername: string }) {
+export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: string; canEdit: boolean }) {
   const [username, setUsername] = useState(initialUsername);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [stories, setStories] = useState<Record<string, string>>({});
+  const [suggestions, setSuggestions] = useState<Record<string, string[]>>({});
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -57,6 +58,23 @@ export function ProfileEditor({ initialUsername }: { initialUsername: string }) 
     });
   }
 
+  async function suggest(repo: GitHubRepo) {
+    setStatus("Generating suggestions...");
+    try {
+      const response = await fetch("/api/suggest", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: repo.name, description: repo.description, language: repo.language }),
+      });
+      const data = (await response.json()) as { suggestions?: string[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Could not suggest");
+      setSuggestions((current) => ({ ...current, [repo.fullName]: data.suggestions ?? [] }));
+      setStatus("Pick a suggestion or write your own.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not suggest");
+    }
+  }
+
   async function save() {
     setLoading(true);
     setStatus("");
@@ -81,6 +99,13 @@ export function ProfileEditor({ initialUsername }: { initialUsername: string }) 
 
   return (
     <div className="space-y-8">
+      {!canEdit && (
+        <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">
+          You are browsing in read-only mode. <Link href="/api/auth/github" className="underline">Sign in with GitHub</Link> to edit your profile.
+          {process.env.NODE_ENV !== "production" && <> For local testing: <Link href={`/api/demo-login?username=${username}`} className="underline">use demo login</Link>.</>}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-panel p-5">
         <label className="flex-1">
           <span className="mono block text-[10px] uppercase tracking-wider text-muted">GitHub username</span>
@@ -110,6 +135,7 @@ export function ProfileEditor({ initialUsername }: { initialUsername: string }) 
                   type="checkbox"
                   checked={isSelected}
                   onChange={() => toggle(repo.fullName)}
+                  disabled={!canEdit}
                   className="mt-1 accent-[#a3e635]"
                   aria-label={`Pin ${repo.name}`}
                 />
@@ -119,14 +145,32 @@ export function ProfileEditor({ initialUsername }: { initialUsername: string }) 
                     <span className="mono text-[10px] text-muted">★ {repo.stars} · {repo.language ?? "mixed"}</span>
                   </div>
                   <p className="mt-1 text-xs text-muted">{repo.description ?? "No description on GitHub."}</p>
+
                   {isSelected && (
-                    <textarea
-                      value={stories[repo.fullName] ?? ""}
-                      onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value }))}
-                      placeholder="One line: what problem did this solve, and what did you ship?"
-                      rows={2}
-                      className="mt-3 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent"
-                    />
+                    <div className="mt-3 space-y-2">
+                      <textarea
+                        value={stories[repo.fullName] ?? ""}
+                        onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value }))}
+                        placeholder="One line: what problem did this solve, and what did you ship?"
+                        rows={2}
+                        disabled={!canEdit}
+                        className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
+                      />
+                      {canEdit && (
+                        <button onClick={() => suggest(repo)} className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline">
+                          <Sparkles size={13} /> Suggest lines
+                        </button>
+                      )}
+                      {suggestions[repo.fullName]?.map((line, index) => (
+                        <button
+                          key={index}
+                          onClick={() => setStories((current) => ({ ...current, [repo.fullName]: line }))}
+                          className="block w-full rounded-lg border border-line bg-ink px-3 py-2 text-left text-xs text-muted hover:border-accent"
+                        >
+                          {line}
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
@@ -135,13 +179,15 @@ export function ProfileEditor({ initialUsername }: { initialUsername: string }) 
         })}
       </div>
 
-      <button
-        onClick={save}
-        disabled={loading || repos.length === 0}
-        className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
-      >
-        <Save size={16} /> Save proof profile
-      </button>
+      {canEdit && (
+        <button
+          onClick={save}
+          disabled={loading || repos.length === 0}
+          className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
+        >
+          <Save size={16} /> Save proof profile
+        </button>
+      )}
     </div>
   );
 }

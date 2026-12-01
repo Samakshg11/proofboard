@@ -36,6 +36,9 @@ export default function Home() {
           <Link href="/profile/samakshg11" className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-5 py-3 text-sm font-medium hover:border-accent">
             See an example <Github size={16} />
           </Link>
+          <Link href="/explore" className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-5 py-3 text-sm font-medium hover:border-accent">
+            Explore builders <ArrowRight size={16} />
+          </Link>
         </div>
 
         <div className="mt-16 grid gap-4 sm:grid-cols-3">

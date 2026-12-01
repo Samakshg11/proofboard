@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Github, MapPin, ExternalLink, ArrowUpRight } from "lucide-react";
-import { fetchGitHubProfile, type GitHubProfileData, type GitHubRepo } from "@/lib/github";
-import { getSavedProfile } from "@/lib/store";
+import { fetchGitHubProfile, type GitHubProfileData } from "@/lib/github";
+import { getSavedProfile, recordView } from "@/lib/store";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
-import { mockProfile, accents, icons, type Project } from "@/lib/mock-data";
+import { computeStats, selectRepos, toProject } from "@/lib/transform";
 
 type Props = { params: Promise<{ username: string }> };
 
@@ -23,18 +23,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function toProject(repo: GitHubRepo, story: string | undefined, index: number): Project {
-  return {
-    title: repo.name,
-    story: story || repo.description || "Open-source work pulled from GitHub.",
-    stack: [repo.language, ...repo.topics.slice(0, 2)].filter((item): item is string => Boolean(item)),
-    demoUrl: repo.homepage,
-    repoUrl: repo.htmlUrl,
-    accent: accents[index % accents.length],
-    icon: icons[index % icons.length],
-  };
-}
-
 export default async function ProfilePage({ params }: Props) {
   const { username } = await params;
 
@@ -45,8 +33,6 @@ export default async function ProfilePage({ params }: Props) {
     github = null;
   }
 
-  const saved = await getSavedProfile(username).catch(() => null);
-
   if (!github) {
     return (
       <main className="relative min-h-screen">
@@ -54,24 +40,21 @@ export default async function ProfilePage({ params }: Props) {
         <div className="relative mx-auto max-w-3xl px-6 py-24 text-center">
           <h1 className="text-3xl font-semibold">Could not load @{username}</h1>
           <p className="mt-3 text-sm text-muted">
-            GitHub may be rate-limited. Add GITHUB_TOKEN to .env, or view the example profile at
+            GitHub may be rate-limited. Add GITHUB_TOKEN to .env, or view the example at
             <a className="text-accent" href="/profile/samakshg11"> /profile/samakshg11</a>.
           </p>
-          <p className="mono mt-6 text-[11px] text-muted">Example data for {mockProfile.name} is available locally.</p>
         </div>
       </main>
     );
   }
 
+  const saved = await getSavedProfile(username).catch(() => null);
   const storyByRepo = new Map(saved?.pinned.map((item) => [item.fullName, item.story]) ?? []);
-  const chosenRepos: GitHubRepo[] = saved?.pinned.length
-    ? saved.pinned
-        .map((item) => github.repos.find((repo) => repo.fullName === item.fullName))
-        .filter((repo): repo is GitHubRepo => Boolean(repo))
-    : github.repos.slice(0, 4);
-
+  const chosenRepos = selectRepos(github.repos, saved?.pinned ?? []);
   const projects = chosenRepos.map((repo, index) => toProject(repo, storyByRepo.get(repo.fullName), index));
-  const activeDays = github.heatmap.filter((day) => day > 0).length;
+  const stats = computeStats(github, projects);
+
+  await recordView(github.login, null).catch(() => null);
 
   return (
     <main className="relative min-h-screen">
@@ -93,10 +76,10 @@ export default async function ProfilePage({ params }: Props) {
 
         <div className="mt-10 grid gap-3 sm:grid-cols-4">
           {[
-            ["active days", activeDays],
-            ["merged PRs", github.mergedPrs],
-            ["live demos", projects.filter((project) => project.demoUrl).length],
-            ["repos", github.repos.length],
+            ["active days", stats.activeDays],
+            ["merged PRs", stats.mergedPrs],
+            ["live demos", stats.liveDemos],
+            ["repos", stats.repos],
           ].map(([label, value]) => (
             <div key={String(label)} className="rounded-xl border border-line bg-panel p-4">
               <div className="mono text-2xl font-semibold">{value}</div>
