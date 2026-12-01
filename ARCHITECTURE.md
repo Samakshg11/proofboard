@@ -31,7 +31,7 @@
 
 ## Failure modes
 
-- GitHub rate limited: public page falls back to bundled mock profile and labels it as an example.
+- GitHub rate limited: public page falls back to `data/snapshots/<username>.json` and labels it as an offline snapshot.
 - No database: JSON file store handles curation.
 - GitHub event API down: heatmap renders empty.
 

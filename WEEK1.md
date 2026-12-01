@@ -6,7 +6,7 @@
 - [x] Curation store (JSON locally, Prisma/Postgres when configured)
 - [x] `GET/POST /api/profile`
 - [x] Dashboard editor: pin projects and write stories
-- [x] Public profile renders real GitHub data merged with curation
+- [x] Public profile renders GitHub data (or offline snapshot) merged with curation
 - [ ] GitHub OAuth gating on the dashboard
 - [ ] Redis cache + ETag
 - [ ] Deploy to Vercel, send to 20 students, log objections in `VALIDATION.md`

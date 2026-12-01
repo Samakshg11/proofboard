@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { Octokit } from "@octokit/rest";
 
 export type GitHubRepo = {
@@ -23,10 +25,20 @@ export type GitHubProfileData = {
   mergedPrs: number;
   heatmap: number[];
   fetchedAt: string;
+  source: "live" | "snapshot";
 };
 
 function getClient() {
   return new Octokit({ auth: process.env.GITHUB_TOKEN || undefined });
+}
+
+async function loadSnapshot(username: string): Promise<GitHubProfileData | null> {
+  try {
+    const file = path.join(process.cwd(), "data", "snapshots", `${username.toLowerCase()}.json`);
+    return JSON.parse(await readFile(file, "utf8")) as GitHubProfileData;
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchGitHubProfile(username: string): Promise<GitHubProfileData> {
@@ -36,7 +48,9 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
   try {
     user = (await octokit.rest.users.getByUsername({ username })).data;
   } catch {
-    throw new Error(`GitHub user "${username}" not found or rate limited.`);
+    const snapshot = await loadSnapshot(username);
+    if (snapshot) return snapshot;
+    throw new Error(`GitHub user "${username}" not found or rate limited, and no local snapshot exists.`);
   }
 
   let repos: GitHubRepo[] = [];
@@ -88,6 +102,7 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
     mergedPrs,
     heatmap,
     fetchedAt: new Date().toISOString(),
+    source: "live",
   };
 }
 

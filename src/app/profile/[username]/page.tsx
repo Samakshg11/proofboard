@@ -107,7 +107,7 @@ export default async function ProfilePage({ params }: Props) {
 
         <div className="mono mt-3 flex items-center gap-2 text-[11px] text-muted">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-          Activity pulled live from GitHub · {new Date(github.fetchedAt).toLocaleTimeString()}
+          {github.source === "live" ? "Activity pulled live from GitHub" : "Offline snapshot (GitHub rate-limited)"} · {new Date(github.fetchedAt).toLocaleTimeString()}
         </div>
 
         <section className="mt-14">

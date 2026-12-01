@@ -9,6 +9,7 @@ One public link that proves what a developer shipped: live apps, real commits, m
 - Public profile page renders real GitHub data (repos, merged PRs, activity heatmap)
 - Dashboard lets a developer choose pinned projects and write one-line stories
 - Curation persists locally in `data/profiles.json`, or in Postgres when `DATABASE_URL` is set
+- GitHub rate limits fall back to `data/snapshots/samakshg11.json` automatically
 - GitHub OAuth and Prisma schema are wired but not yet required for the core loop
 
 ## Run locally

@@ -6,4 +6,4 @@ node_modules
 .DS_Store
 coverage
 playwright-report
-data/*.json
+data/profiles.json
