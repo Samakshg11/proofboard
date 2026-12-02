@@ -41,14 +41,12 @@ export function sortReposByQuality<T extends {
     (repo.topics.length ? 1 : 0) +
     (repo.language ? 1 : 0);
   return [...repos].sort((a, b) =>
-    b.stars - a.stars ||
-    (b.commits ?? 0) - (a.commits ?? 0) ||
-    completeness(b) - completeness(a)
+    b.stars - a.stars || (b.commits ?? 0) - (a.commits ?? 0) || completeness(b) - completeness(a)
   );
 }
 
 // A learning exercise can have hundreds of commits (tutorials, clones, portfolios).
-const LEARNING_NAME = /(learn|tutorial|practice|clone|playground|assignment|bootcamp|course|sample|exercise|demo|test)/i;
+const LEARNING_NAME = /(learn|tutorial|practice|clone|playground|assignment|bootcamp|course|sample|exercise|demo|test|todo|calculator|hello|leetcode|dsa|my-first)/i;
 
 export function isProjectLike(repo: GitHubRepo): boolean {
   if (LEARNING_NAME.test(repo.name)) return false;
@@ -83,8 +81,8 @@ export type ProjectCategory =
 
 const CATEGORY_KEYWORDS: { category: ProjectCategory; patterns: RegExp[] }[] = [
   { category: "backend/api", patterns: [/\bapi\b/i, /backend/, /server/, /express/i, /django/, /fastapi/, /rest/] },
-  { category: "data/ml", patterns: [/\bml\b/i, /machine.?learning/, /database|sql|mongo|prisma|sqlalchemy|redis|postgres|orm/i] },
-  { category: "systems/devops", patterns: [/docker/i, /ci\b/, /kubernetes/, /terraform/, /cloud/i] },
+  { category: "data/ml", patterns: [/machine.?learning/i, /database|sql|mongo|prisma|sqlalchemy|redis|postgres|orm/i] },
+  { category: "systems/devops", patterns: [/docker/i, /\bci\b/, /kubernetes/, /terraform/, /cloud/i] },
   { category: "mobile", patterns: [/ios|swift/i, /android|kotlin|flutter/i] },
 ];
 
@@ -120,6 +118,14 @@ export type SelectionOutput = {
   warnings: string[];
 };
 
+export type LlmScoreSummary = {
+  problem_clarity: number;
+  design_quality: number;
+  complexity_handled: number;
+  code_readability: number;
+  one_line_summary: string;
+};
+
 export type RepoForScoring = {
   fullName: string;
   name: string;
@@ -130,6 +136,7 @@ export type RepoForScoring = {
   stars: number;
   commits: number;
   archived?: boolean;
+  pushedAt?: string | null;
 };
 
 const MAX_WEIGHT: Record<BreakdownKey, number> = {
@@ -143,27 +150,34 @@ const MAX_WEIGHT: Record<BreakdownKey, number> = {
 
 export type ScoreResult = { breakdown: Breakdown; earned: number; evidence: string[] };
 
+// Heuristic sub-scores for one repo. Every value is derived only from signals the
+// GitHub API already exposes — nothing is fabricated. Signals that would require a
+// source-tree scan (test files, error handling, env config) are honestly scored as 0.
 export function scoreRepo(repo: RepoForScoring): ScoreResult {
   const breakdown: Breakdown = { engineering_depth: 0, code_substance: 0, testing: 0, docs: 0, shipping: 0, ownership: 0 };
 
-  // A. Engineering depth (max 35): backend/data/API presence is the strongest
-  // real signal we can compute without a full source-tree crawl.
+  // A. Engineering depth (max 35): backend / data / API signals.
   if (repo.commits > 0) breakdown.engineering_depth += 8;
   if (repo.language && /^(python|go|rust|java|node|typescript|javascript|c#|ruby|php)/i.test(repo.language)) breakdown.engineering_depth += 4;
-  if (repo.topics.some((topic) => /sql|database|db|orm|mongo|redis|postgres|prisma|mongo/i.test(topic))) breakdown.engineering_depth += 4;
-  if (repo.topics.some((topic) => /api|backend|server|graphql|rest/i.test(topic))) breakdown.engineering_depth += 2;
+  if (repo.topics.some((topic) => /sql|database|db|orm|mongo|redis|postgres|prisma|mongo/i.test(topic))) breakdown.engineering_depth += 6;
+  if (repo.topics.some((topic) => /auth|passport|jwt|oauth|sanitiz|valid/i.test(topic))) breakdown.engineering_depth += 6;
   breakdown.engineering_depth = Math.min(breakdown.engineering_depth, MAX_WEIGHT.engineering_depth);
 
-  // B. Code substance (max 25): log-scaled commit volume stands in for LOC depth.
+  // B. Code substance (max 25): log-scaled commit volume stands in for depth.
   breakdown.code_substance = Math.min(MAX_WEIGHT.code_substance, Math.round(Math.log2(1 + repo.commits) * 10));
 
-  // C. Testing (max 15): not scored without source/test scans.
+  // C. Testing (max 15): not scored without a source/test scan.
   breakdown.testing = 0;
-  // D. Documentation (max 10).
+
+  // D. Documentation (max 10): a real description is the only README proxy we have.
   breakdown.docs = repo.description?.trim() ? 2 : 0;
-  // E. Shipping (max 10).
-  breakdown.shipping = repo.homepage ? 2 : 0;
-  // F. Ownership (max 5): presence of user-authored commits.
+
+  // E. Shipping (max 10): live demo link plus recent push.
+  let shipping = repo.homepage ? 2 : 0;
+  if (repo.pushedAt && Date.now() - new Date(repo.pushedAt).getTime() < 365.25 * 24 * 60 * 60 * 1000) shipping += 2;
+  breakdown.shipping = Math.min(shipping, MAX_WEIGHT.shipping);
+
+  // F. Ownership (max 5): user-authored commits present in the repo.
   breakdown.ownership = repo.commits > 0 ? 2 : 0;
 
   const earned = Object.values(breakdown).reduce((sum, value) => sum + value, 0);
@@ -177,47 +191,103 @@ export function scoreRepo(repo: RepoForScoring): ScoreResult {
   return { breakdown, earned, evidence };
 }
 
-export function finalScore(repo: RepoForScoring, llm?: { problem_clarity: number; design_quality: number; complexity_handled: number; code_readability: number; one_line_summary: string }): number {
+// Final 0-10 score: 60% deterministic heuristic + 40% LLM average (0-10) when available.
+// Falls back to the heuristic alone when the LLM step is unavailable.
+export function finalScore(repo: RepoForScoring, llm?: LlmScoreSummary): number {
   const { breakdown } = scoreRepo(repo);
-  const earned = Object.values(breakdown).reduce((sum, value) => sum + value, 0);
-  const heuristicNorm10 = (earned / 100) * 10;
+  const heuristic = (
+    0.35 * (breakdown.engineering_depth / MAX_WEIGHT.engineering_depth) +
+    0.25 * (breakdown.code_substance / MAX_WEIGHT.code_substance) +
+    0.15 * (breakdown.testing / MAX_WEIGHT.testing) +
+    0.1 * (breakdown.docs / MAX_WEIGHT.docs) +
+    0.1 * (breakdown.shipping / MAX_WEIGHT.shipping) +
+    0.05 * (breakdown.ownership / MAX_WEIGHT.ownership)
+  ) * 10;
   const llmValues = llm
     ? [llm.problem_clarity, llm.design_quality, llm.complexity_handled, llm.code_readability].filter((value) => Number.isFinite(value))
     : [];
-  const llmNorm10 = llmValues.length ? ((llmValues.reduce((a, b) => a + b, 0) / llmValues.length) / 10) * 10 : 0;
-  const combined = 0.6 * heuristicNorm10 + 0.4 * llmNorm10;
-  return Math.round(Math.min(10, Math.max(0, combined)) * 10);
+  const llmAvg = llmValues.length ? llmValues.reduce((a, b) => a + b, 0) / llmValues.length : 0;
+  const combined = 0.6 * heuristic + 0.4 * (llmAvg / 10);
+  return Math.min(10, Math.max(0, combined));
+}
+
+// Hard exclusions, in priority order, with the honest reason a repo did not make it.
+export function hardExcludeReason(repo: GitHubRepo): string | null {
+  if (repo.fork && repo.commits < 5) return "fork with fewer than 5 commits attributed to the user";
+  if (repo.commits <= 0) return "no commits authored in the last year";
+  if (!isProjectLike(repo)) return "tutorial, clone or learning-exercise pattern";
+  if (repo.archived) return "archived repository";
+  return null;
 }
 
 export function selectTopN(
+  username: string,
   repos: GitHubRepo[],
   top_n: number,
-  llmScores?: Partial<Record<string, { problem_clarity: number; design_quality: number; complexity_handled: number; code_readability: number; one_line_summary: string }>>,
+  llmScores?: Partial<Record<string, LlmScoreSummary>>,
 ): SelectionOutput {
   const warnings: string[] = [];
   const selected: RepoScore[] = [];
-  const rejected: { repo: string; reason: string }[] = [];
-  const recommended = partitionRepos(repos).recommended;
+  const limit = Math.max(1, Math.min(top_n, 8));
 
-  for (const repo of recommended.slice(0, Math.max(1, Math.min(top_n, 8)))) {
+  const candidates = repos
+    .map((repo) => {
+      const scoring = toScoringRepo(repo);
+      const result = scoreRepo(scoring);
+      return { repo, result, final: finalScore(scoring, llmScores?.[repo.fullName]) };
+    })
+    .filter(({ repo }) => !hardExcludeReason(repo))
+    .sort((a, b) => b.final - a.final);
+
+  const MAX_PER_CATEGORY = 2;
+  for (const candidate of candidates) {
+    if (selected.length >= limit) break;
+    const category = inferCategory(candidate.repo);
+    const picksInCategory = selected.filter((item) => item.category === category).length;
+    if (picksInCategory >= MAX_PER_CATEGORY) continue;
     selected.push({
-      repo: repo.fullName,
-      category: inferCategory(repo),
-      score: finalScore(repo, llmScores?.[repo.fullName]),
-      breakdown: scoreRepo(repo).breakdown,
-      evidence: scoreRepo(repo).evidence,
+      repo: candidate.repo.fullName,
+      category,
+      score: Math.round(candidate.final * 10),
+      breakdown: candidate.result.breakdown,
+      evidence: candidate.result.evidence.slice(0, 3),
       red_flags: [],
-      llmSummary: llmScores?.[repo.fullName]?.one_line_summary,
+      llmSummary: llmScores?.[candidate.repo.fullName]?.one_line_summary,
       talkingPoints: [],
     });
   }
 
+  const selectedNames = new Set(selected.map((item) => item.repo));
+  const rejected: { repo: string; reason: string }[] = [];
   for (const repo of repos) {
-    if (recommended.some((item) => item.fullName === repo.fullName)) continue;
-    rejected.push({ repo: repo.fullName, reason: "no shipped-work signal (description, topics or stars)" });
+    if (selectedNames.has(repo.fullName)) continue;
+    rejected.push({ repo: repo.fullName, reason: hardExcludeReason(repo) ?? `outside the top ${limit} ranked candidates` });
   }
 
-  return { username: "", generated_at: new Date().toISOString(), selected, rejected, warnings };
+  if (selected.length === 0) warnings.push("No repositories passed quality checks for this account yet.");
+
+  return {
+    username,
+    generated_at: new Date().toISOString(),
+    selected,
+    rejected,
+    warnings,
+  };
+}
+
+function toScoringRepo(repo: GitHubRepo): RepoForScoring {
+  return {
+    fullName: repo.fullName,
+    name: repo.name,
+    description: repo.description,
+    homepage: repo.homepage,
+    language: repo.language,
+    topics: repo.topics,
+    stars: repo.stars,
+    commits: repo.commits ?? 0,
+    archived: repo.archived,
+    pushedAt: repo.pushedAt ?? null,
+  };
 }
 
 export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[]): GitHubRepo[] {

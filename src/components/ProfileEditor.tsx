@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, Save, ExternalLink, Sparkles } from "lucide-react";
 import type { GitHubRepo } from "@/lib/github";
 import type { PinnedProject } from "@/lib/store";
+import type { RepoScore } from "@/lib/transform";
 import { partitionRepos, rankingReasons } from "@/lib/transform";
 
 type ApiResponse = {
@@ -13,6 +14,7 @@ type ApiResponse = {
   repos: GitHubRepo[];
   mergedPrs: number;
   pinned: PinnedProject[];
+  selections?: RepoScore[];
 };
 
 const STORY_LIMIT = 280;
@@ -23,6 +25,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [selected, setSelected] = useState<string[]>([]);
   const [stories, setStories] = useState<Record<string, string>>({});
   const [suggestions, setSuggestions] = useState<Record<string, string[]>>({});
+  const [selections, setSelections] = useState<RepoScore[]>([]);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [suggesting, setSuggesting] = useState<string | null>(null);
@@ -50,11 +53,12 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       if (!response.ok) throw new Error(data.error ?? "Failed to load");
       if (controller.signal.aborted) return;
       setRepos(data.repos);
+      setSelections(data.selections ?? []);
       setSelected(data.pinned.map((item) => item.fullName));
       setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
       setStatus(data.repos.length
-        ? `Loaded ${data.repos.length} repositories — ranked by stars, then real commits in the last year.`
-        : "No public repos found. Forks are excluded; check that the account has public projects.");
+        ? `Loaded ${data.repos.length} repositories — best shipped work ranked by quality, then filtered for real projects.`
+        : "No public repos found. Add a public project on GitHub, then press “Load repos” again.");
     } catch (error) {
       if (controller.signal.aborted) return;
       setStatus(error instanceof Error ? error.message : "Failed to load");
@@ -86,7 +90,11 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   function quickFill() {
-    const top = recommended.slice(0, 4);
+    const top = selections.length
+      ? selections
+          .map((selection) => repos.find((repo) => repo.fullName === selection.repo))
+          .filter((repo): repo is GitHubRepo => Boolean(repo))
+      : recommended.slice(0, 4);
     if (!top.length) return;
     setSelected(top.map((repo) => repo.fullName));
     setStories((current) => {
@@ -204,7 +212,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       {!loading && loadedOnce && repos.length === 0 && (
         <div className="rounded-xl border border-dashed border-line p-8 text-center">
           <p className="text-sm font-medium">No public repositories to show</p>
-          <p className="mt-2 text-sm text-muted">ProofBoard excludes forks. Add a public project on GitHub, then press “Load repos” again.</p>
+          <p className="mt-2 text-sm text-muted">No public repositories to show. Add a public project on GitHub, then press “Load repos” again.</p>
         </div>
       )}
 
@@ -219,21 +227,34 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                 The projects you pin are what founders actually see.
               </p>
             </div>
-            {editable && recommended.length > 0 && (
+            {editable && selections.length > 0 && (
               <button onClick={quickFill} disabled={loading} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50">
-                Pin top {Math.min(recommended.length, 4)}
+                Pin top {Math.min(selections.length, 4)}
               </button>
             )}
           </div>
-          {recommended.length ? (
+          {selections.length > 0 ? (
             <ol className="mt-4 space-y-2">
-              {recommended.slice(0, 4).map((repo, i) => (
-                <li key={repo.fullName} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-ink px-3 py-2 text-xs">
-                  <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
-                  <span className="mono font-medium">{repo.name}</span>
-                  <span className="text-muted">{rankingReasons(repo).join(" · ")}</span>
-                </li>
-              ))}
+              {selections.slice(0, 4).map((selection, i) => {
+                const repo = repos.find((item) => item.fullName === selection.repo);
+                if (!repo) return null;
+                const why = selection.llmSummary ?? rankingReasons(repo).join(" · ");
+                const evidence = selection.evidence.slice(0, 3);
+                return (
+                  <li key={selection.repo} className="rounded-lg border border-line bg-ink px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
+                      <span className="mono font-medium">{repo.name}</span>
+                      <span className="mono rounded border border-line px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-muted">{selection.category}</span>
+                      <span className="mono font-semibold text-accent">{selection.score}</span>
+                    </div>
+                    <p className="mt-1 text-muted">{why}.</p>
+                    {evidence.length > 0 && (
+                      <p className="mono mt-1 text-[11px] text-muted">Evidence: {evidence.join(" · ")}</p>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <p className="mono mt-4 rounded-lg border border-dashed border-line p-4 text-xs text-muted">

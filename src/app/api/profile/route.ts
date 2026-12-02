@@ -4,6 +4,7 @@ import { fetchGitHubProfile } from "@/lib/github";
 import { cachedJson, rateLimit } from "@/lib/http";
 import { sessionUserFromRequest } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
+import { selectTopN } from "@/lib/transform";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
       getSavedProfile(username).catch(() => null),
     ]);
 
+    const selections = selectTopN(github.login, github.repos, 4);
+
     return cachedJson(request, {
       username: github.login,
       name: github.name,
@@ -32,6 +35,9 @@ export async function GET(request: Request) {
       heatmap: github.heatmap,
       source: github.source,
       pinned: saved?.pinned ?? [],
+      selections,
+      rejected: selections.rejected,
+      warnings: selections.warnings,
     });
   } catch (error) {
     return NextResponse.json(

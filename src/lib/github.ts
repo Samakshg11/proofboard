@@ -15,6 +15,7 @@ export type GitHubRepo = {
   commits: number; // real commits in the last year — the strongest "best work" signal
   pushedAt: string | null;
   fork: boolean;
+  archived?: boolean;
 };
 
 export type GitHubProfileData = {
@@ -79,21 +80,22 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
       per_page: 30,
       type: "owner",
     });
-    repos = result.data
-      .filter((repo) => !repo.fork)
-      .map((repo) => ({
-        fullName: repo.full_name,
-        name: repo.name,
-        description: repo.description,
-        htmlUrl: repo.html_url,
-        homepage: repo.homepage || null,
-        language: repo.language ?? null,
-        topics: repo.topics ?? [],
-        stars: repo.stargazers_count ?? 0,
-        commits: 0, // filled from the GraphQL contribution calendar below
-        pushedAt: repo.pushed_at ?? null,
-        fork: repo.fork,
-      }));
+    // Forks are kept in the list (not dropped silently) — the selector rejects
+    // forks with too few commits attributed to the user.
+    repos = result.data.map((repo) => ({
+      fullName: repo.full_name,
+      name: repo.name,
+      description: repo.description,
+      htmlUrl: repo.html_url,
+      homepage: repo.homepage || null,
+      language: repo.language ?? null,
+      topics: repo.topics ?? [],
+      stars: repo.stargazers_count ?? 0,
+      commits: 0, // filled from the GraphQL contribution calendar below
+      pushedAt: repo.pushed_at ?? null,
+      fork: repo.fork,
+      archived: repo.archived ?? false,
+    }));
   } catch {
     repos = [];
   }

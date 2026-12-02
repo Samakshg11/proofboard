@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeStats, isProjectLike, partitionRepos, selectRepos, sortReposByQuality, toProject } from "./transform";
+import { computeStats, finalScore, hardExcludeReason, isProjectLike, partitionRepos, scoreRepo, selectRepos, selectTopN, sortReposByQuality, toProject } from "./transform";
 import type { GitHubProfileData, GitHubRepo } from "./github";
 
 const repo = (name: string, homepage: string | null = null): GitHubRepo => ({
@@ -86,6 +86,79 @@ describe("toProject", () => {
   it("uses repo metadata when no description or story exists", () => {
     const bare = { ...repo("bare"), description: null };
     expect(toProject(bare, undefined, 0).story).toContain("built in TypeScript");
+  });
+});
+
+describe("hardExcludeReason", () => {
+  it("rejects forks with fewer than five attributed commits", () => {
+    expect(hardExcludeReason({ ...repo("forky"), fork: true, commits: 2 })).toBe("fork with fewer than 5 commits attributed to the user");
+  });
+
+  it("allows real forks that contributed meaningfully", () => {
+    expect(hardExcludeReason({ ...repo("forky"), fork: true, commits: 9 })).toBeNull();
+  });
+
+  it("rejects repos without authored commits", () => {
+    expect(hardExcludeReason({ ...repo("quiet"), commits: 0 })).toBe("no commits authored in the last year");
+  });
+
+  it("rejects archived repositories", () => {
+    expect(hardExcludeReason({ ...repo("old"), archived: true })).toBe("archived repository");
+  });
+
+  it("rejects learning exercises", () => {
+    expect(hardExcludeReason({ ...repo("react-learning"), description: null, topics: [], commits: 129 })).toBe("tutorial, clone or learning-exercise pattern");
+  });
+});
+
+describe("scoreRepo", () => {
+  it("is deterministic for identical input", () => {
+    expect(scoreRepo(repo("a"))).toEqual(scoreRepo(repo("a")));
+  });
+
+  it("scores only signals that come from real data", () => {
+    const scored = scoreRepo(repo("api-server"));
+    expect(scored.breakdown.engineering_depth).toBeGreaterThan(0);
+    expect(scored.evidence.length).toBeGreaterThan(0);
+  });
+});
+
+describe("finalScore", () => {
+  it("stays deterministic and within bounds without an LLM", () => {
+    expect(finalScore(repo("a"), undefined)).toBe(finalScore(repo("a"), undefined));
+    expect(finalScore(repo("a"), undefined)).toBeGreaterThanOrEqual(0);
+    expect(finalScore(repo("a"), undefined)).toBeLessThanOrEqual(10);
+  });
+
+  it("lets the LLM average shift the final score when available", () => {
+    const llm = { problem_clarity: 8, design_quality: 7, complexity_handled: 6, code_readability: 7, one_line_summary: "Shipped it." };
+    expect(finalScore(repo("a"), llm)).not.toBe(finalScore(repo("a"), undefined));
+    expect(finalScore(repo("a"), { ...llm, problem_clarity: 2 })).not.toBe(finalScore(repo("a"), llm));
+  });
+});
+
+describe("selectTopN", () => {
+  it("returns a small, defensible shortlist of shipped repos", () => {
+    const learning = { ...repo("react-learning"), description: null, topics: [], commits: 129 };
+    const split = selectTopN("sam", [learning, repo("quickfix-client", "https://quickfix-client.onrender.com")], 4);
+    expect(split.username).toBe("sam");
+    expect(split.selected.map((item) => item.repo)).toEqual(["sam/quickfix-client"]);
+    expect(split.rejected[0]?.repo).toBe("sam/react-learning");
+  });
+
+  it("produces the same shortlist for the same input", () => {
+    const repos = ["a", "b", "c", "d", "e"].map((name) => repo(name));
+    const first = selectTopN("sam", repos, 2);
+    const second = selectTopN("sam", repos, 2);
+    expect(first.selected.map((item) => item.repo)).toEqual(second.selected.map((item) => item.repo));
+    expect(first.selected.map((item) => item.score)).toEqual(second.selected.map((item) => item.score));
+  });
+
+  it("caps one category at two picks when more categories exist", () => {
+    const repos = ["fe-1", "fe-2", "fe-3"].map((name, index) => ({ ...repo(name, `https://${name}.dev`), commits: (index + 1) * 10 }));
+    const split = selectTopN("sam", repos, 4);
+    expect(split.selected).toHaveLength(2);
+    expect(new Set(split.selected.map((item) => item.category)).size).toBe(1);
   });
 });
 
