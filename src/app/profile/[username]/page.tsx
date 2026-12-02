@@ -12,14 +12,14 @@ type Props = { params: Promise<{ username: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { username } = await params;
+  const title = `@${username} — proof of work`;
+  const description = "Live apps, real commits and merged PRs — proof, not claims.";
+  const image = `/api/og?username=${encodeURIComponent(username)}`;
   return {
     title: `@${username} — ProofBoard`,
-    description: "Live apps, real commits and merged PRs — proof, not claims.",
-    openGraph: {
-      title: `@${username} — proof of work`,
-      description: "Live apps, real commits and merged PRs — proof, not claims.",
-      type: "profile",
-    },
+    description,
+    openGraph: { title, description, type: "profile", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
 
@@ -27,22 +27,29 @@ export default async function ProfilePage({ params }: Props) {
   const { username } = await params;
 
   let github: GitHubProfileData | null = null;
+  let loadError: string | null = null;
   try {
     github = await fetchGitHubProfile(username);
-  } catch {
-    github = null;
+  } catch (error) {
+    loadError = error instanceof Error ? error.message : "GitHub is unavailable right now.";
   }
 
   if (!github) {
+    const rateLimited = /rate limit|403|429/i.test(loadError ?? "");
     return (
       <main className="relative min-h-screen">
         <div className="grid-bg absolute inset-0 opacity-30" />
         <div className="relative mx-auto max-w-3xl px-6 py-24 text-center">
-          <h1 className="text-3xl font-semibold">Could not load @{username}</h1>
+          <h1 className="text-3xl font-semibold">We couldn&apos;t load @{username}</h1>
           <p className="mt-3 text-sm text-muted">
-            GitHub may be rate-limited. Add GITHUB_TOKEN to .env, or view the example at
-            <a className="text-accent" href="/profile/samakshg11"> /profile/samakshg11</a>.
+            {rateLimited
+              ? "GitHub is rate-limiting requests right now. Please try this link again in a few minutes."
+              : "That GitHub account may not exist or may be private right now. Double-check the username and try again."}
           </p>
+          <div className="mt-6 flex justify-center gap-3">
+            <a href={`/profile/${username}`} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink">Try again</a>
+            <a href="/profile/samakshg11" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent">See a live example</a>
+          </div>
         </div>
       </main>
     );
@@ -90,7 +97,7 @@ export default async function ProfilePage({ params }: Props) {
 
         <div className="mono mt-3 flex items-center gap-2 text-[11px] text-muted">
           <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-          {github.source === "live" ? "Activity pulled live from GitHub" : "Offline snapshot (GitHub rate-limited)"} · {new Date(github.fetchedAt).toLocaleTimeString()}
+          {github.source === "live" ? "Activity pulled from GitHub" : "Offline snapshot"} · {new Date(github.fetchedAt).toLocaleString()}
         </div>
 
         <section className="mt-14">
@@ -103,9 +110,15 @@ export default async function ProfilePage({ params }: Props) {
               <Github size={13} /> GitHub <ExternalLink size={11} />
             </a>
           </div>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            {projects.map((project) => <ProjectCard key={project.repoUrl} project={project} />)}
-          </div>
+          {projects.length ? (
+            <div className="mt-6 grid gap-5 sm:grid-cols-2">
+              {projects.map((project) => <ProjectCard key={project.repoUrl} project={project} />)}
+            </div>
+          ) : (
+            <p className="mono mt-6 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
+              No public projects to show yet. Forks are excluded — add a public repo or pin one from the editor.
+            </p>
+          )}
         </section>
 
         <section className="mt-14 rounded-2xl border border-line bg-panel p-6">

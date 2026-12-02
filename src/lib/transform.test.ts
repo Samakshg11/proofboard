@@ -16,7 +16,7 @@ const repo = (name: string, homepage: string | null = null): GitHubRepo => ({
 });
 
 describe("selectRepos", () => {
-  it("defaults to the four most recent repos", () => {
+  it("defaults to the first four repos (caller passes them star-sorted)", () => {
     const repos = ["a", "b", "c", "d", "e"].map((name) => repo(name));
     expect(selectRepos(repos, []).map((item) => item.name)).toEqual(["a", "b", "c", "d"]);
   });

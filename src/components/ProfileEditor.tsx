@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2, Save, ExternalLink, Sparkles } from "lucide-react";
 import type { GitHubRepo } from "@/lib/github";
@@ -14,6 +14,8 @@ type ApiResponse = {
   pinned: PinnedProject[];
 };
 
+const STORY_LIMIT = 280;
+
 export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: string; canEdit: boolean }) {
   const [username, setUsername] = useState(initialUsername);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -22,61 +24,83 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [suggestions, setSuggestions] = useState<Record<string, string[]>>({});
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(false);
+  const [suggesting, setSuggesting] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [loadedOnce, setLoadedOnce] = useState(false);
+  const requestRef = useRef<AbortController | null>(null);
 
   async function load() {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+
     setLoading(true);
     setStatus("");
+    setSuggestions({});
     try {
-      const response = await fetch(`/api/profile?username=${encodeURIComponent(username)}`);
+      const response = await fetch(`/api/profile?username=${encodeURIComponent(username)}`, { signal: controller.signal });
       const data = (await response.json()) as ApiResponse & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Failed to load");
+      if (controller.signal.aborted) return;
       setRepos(data.repos);
       setSelected(data.pinned.map((item) => item.fullName));
       setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
-      setStatus(`Loaded ${data.repos.length} repositories.`);
+      setStatus(data.repos.length
+        ? `Loaded ${data.repos.length} repositories — sorted by stars, highest first.`
+        : "No public repos found. Forks are excluded; check that the account has public projects.");
     } catch (error) {
+      if (controller.signal.aborted) return;
       setStatus(error instanceof Error ? error.message : "Failed to load");
       setRepos([]);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadedOnce(true);
+      }
     }
   }
 
   useEffect(() => {
     void load();
+    return () => requestRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toggle(fullName: string) {
-    setSelected((current) => {
-      if (current.includes(fullName)) return current.filter((item) => item !== fullName);
-      if (current.length >= 4) {
-        setStatus("Pick at most 4 projects — focus beats volume.");
-        return current;
-      }
-      return [...current, fullName];
-    });
+    if (selected.includes(fullName)) {
+      setSelected(selected.filter((item) => item !== fullName));
+      return;
+    }
+    if (selected.length >= 4) {
+      setStatus("Pick at most 4 projects — focus beats volume.");
+      return;
+    }
+    setSelected([...selected, fullName]);
   }
 
   async function suggest(repo: GitHubRepo) {
-    setStatus("Generating suggestions...");
+    setSuggesting(repo.fullName);
     try {
       const response = await fetch("/api/suggest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: repo.name, description: repo.description, language: repo.language }),
       });
-      const data = (await response.json()) as { suggestions?: string[]; error?: string };
+      const data = (await response.json()) as { suggestions?: string[]; live?: boolean; error?: string };
       if (!response.ok) throw new Error(data.error ?? "Could not suggest");
       setSuggestions((current) => ({ ...current, [repo.fullName]: data.suggestions ?? [] }));
-      setStatus("Pick a suggestion or write your own.");
+      setStatus(data.live
+        ? "AI-generated lines — pick one or edit it."
+        : "Live AI is busy right now, so these are starter lines. Edit them to fit your work.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not suggest");
+    } finally {
+      setSuggesting(null);
     }
   }
 
   async function save() {
-    setLoading(true);
+    setSaving(true);
     setStatus("");
     try {
       const response = await fetch("/api/profile", {
@@ -84,7 +108,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username,
-          pinned: selected.map((fullName) => ({ fullName, story: stories[fullName] ?? "" })),
+          pinned: selected.map((fullName) => ({ fullName, story: (stories[fullName] ?? "").slice(0, STORY_LIMIT) })),
         }),
       });
       const data = (await response.json()) as { ok?: boolean; error?: string };
@@ -93,7 +117,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Failed to save");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   }
 
@@ -101,8 +125,13 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     <div className="space-y-8">
       {!canEdit && (
         <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">
-          You are browsing in read-only mode. <Link href="/api/auth/github" className="underline">Sign in with GitHub</Link> to edit your profile.
-          {process.env.NODE_ENV !== "production" && <> For local testing: <Link href={`/api/demo-login?username=${username}`} className="underline">use demo login</Link>.</>}
+          You are browsing in read-only mode. <Link href="/api/auth/github" className="underline">Sign in with GitHub</Link> to edit your own profile.
+          {" "}For this demo: <Link href={`/api/demo-login?username=${username}`} className="underline">open the editor in demo mode</Link>.
+        </div>
+      )}
+      {canEdit && (
+        <div className="mono rounded-xl border border-accent/20 bg-accent/5 px-4 py-2 text-xs text-accent">
+          Editing as <span className="font-semibold">@{username}</span> — only this profile can be saved.
         </div>
       )}
 
@@ -112,22 +141,45 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           <input
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            className="mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent"
+            disabled={canEdit}
+            aria-label="GitHub username"
+            className="mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
           />
         </label>
-        <button onClick={load} disabled={loading} className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent disabled:opacity-50">
-          {loading ? <Loader2 size={16} className="animate-spin" /> : "Load repos"}
-        </button>
+        {!canEdit && (
+          <button onClick={load} disabled={loading} aria-label="Load repositories" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent disabled:opacity-50">
+            {loading ? <Loader2 size={16} className="animate-spin" /> : "Load repos"}
+          </button>
+        )}
         <Link href={`/profile/${username}`} target="_blank" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-accent hover:underline">
           View profile <ExternalLink size={13} />
         </Link>
       </div>
 
-      {status && <p className="mono text-xs text-muted">{status}</p>}
+      <p aria-live="polite" className="mono min-h-4 text-xs text-muted">{status}</p>
+
+      {loading && (
+        <div className="space-y-3" aria-label="Loading repositories">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="animate-pulse rounded-2xl border border-line bg-panel/60 p-5">
+              <div className="h-3 w-2/5 rounded bg-panel-2" />
+              <div className="mt-3 h-2 w-4/5 rounded bg-panel-2" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!loading && loadedOnce && repos.length === 0 && (
+        <div className="rounded-xl border border-dashed border-line p-8 text-center">
+          <p className="text-sm font-medium">No public repositories to show</p>
+          <p className="mt-2 text-sm text-muted">ProofBoard excludes forks. Add a public project on GitHub, then press “Load repos” again.</p>
+        </div>
+      )}
 
       <div className="space-y-3">
         {repos.map((repo) => {
           const isSelected = selected.includes(repo.fullName);
+          const story = stories[repo.fullName] ?? "";
           return (
             <div key={repo.fullName} className={`rounded-2xl border p-5 transition-colors ${isSelected ? "border-accent/60 bg-panel" : "border-line bg-panel/60"}`}>
               <div className="flex items-start gap-3">
@@ -148,23 +200,28 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
                   {isSelected && (
                     <div className="mt-3 space-y-2">
-                      <textarea
-                        value={stories[repo.fullName] ?? ""}
-                        onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value }))}
-                        placeholder="One line: what problem did this solve, and what did you ship?"
-                        rows={2}
-                        disabled={!canEdit}
-                        className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
-                      />
+                      <div className="relative">
+                        <textarea
+                          value={story}
+                          onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value.slice(0, STORY_LIMIT) }))}
+                          placeholder="One line: what problem did this solve, and what did you ship?"
+                          rows={2}
+                          maxLength={STORY_LIMIT}
+                          disabled={!canEdit}
+                          aria-label={`Story for ${repo.name}`}
+                          className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
+                        />
+                        <span className="mono absolute bottom-2 right-2 text-[10px] text-muted">{story.length}/{STORY_LIMIT}</span>
+                      </div>
                       {canEdit && (
-                        <button onClick={() => suggest(repo)} className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline">
-                          <Sparkles size={13} /> Suggest lines
+                        <button onClick={() => suggest(repo)} disabled={suggesting === repo.fullName} className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline disabled:opacity-50">
+                          {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines
                         </button>
                       )}
                       {suggestions[repo.fullName]?.map((line, index) => (
                         <button
                           key={index}
-                          onClick={() => setStories((current) => ({ ...current, [repo.fullName]: line }))}
+                          onClick={() => setStories((current) => ({ ...current, [repo.fullName]: line.slice(0, STORY_LIMIT) }))}
                           className="block w-full rounded-lg border border-line bg-ink px-3 py-2 text-left text-xs text-muted hover:border-accent"
                         >
                           {line}
@@ -182,10 +239,11 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       {canEdit && (
         <button
           onClick={save}
-          disabled={loading || repos.length === 0}
+          disabled={saving || loading || selected.length === 0}
           className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
         >
-          <Save size={16} /> Save proof profile
+          {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+          {saving ? "Saving…" : `Save proof profile${selected.length ? ` (${selected.length})` : ""}`}
         </button>
       )}
     </div>

@@ -25,14 +25,14 @@ export function ProjectCard({ project }: { project: Project }) {
         <div className="grid-bg absolute inset-0 opacity-60" />
         <Icon size={40} strokeWidth={1.4} className="relative opacity-80" />
         <span className="mono absolute bottom-3 left-4 text-[10px] uppercase tracking-[0.2em] text-muted">
-          {project.demoUrl ? "live demo verified" : "source verified"}
+          {project.demoUrl ? "demo linked" : "public repo"}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-lg font-semibold tracking-tight">{project.title}</h3>
-          <span className="mono rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">shipped</span>
+          <span className="mono rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">github</span>
         </div>
 
         <p className="text-sm leading-relaxed text-muted">{project.story}</p>

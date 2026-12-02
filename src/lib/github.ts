@@ -41,7 +41,23 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
   }
 }
 
+// The profile page renders on every request. Cache the (rate-limit costly)
+// GitHub result for a few minutes so a burst of demo visitors does not
+// exhaust the API. Keyed case-insensitively.
+const cache = new Map<string, { data: GitHubProfileData; expires: number }>();
+const CACHE_MS = 5 * 60 * 1000;
+
 export async function fetchGitHubProfile(username: string): Promise<GitHubProfileData> {
+  const key = username.trim().toLowerCase();
+  const hit = cache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.data;
+
+  const data = await fetchGitHubProfileUncached(username);
+  cache.set(key, { data, expires: Date.now() + CACHE_MS });
+  return data;
+}
+
+async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfileData> {
   const octokit = getClient();
 
   let user: Awaited<ReturnType<typeof octokit.rest.users.getByUsername>>["data"] | null = null;

@@ -34,18 +34,41 @@ async function readJson<T>(file: string, fallback: T): Promise<T> {
   }
 }
 
+// Serialize writes per file so simultaneous saves during a live demo cannot
+// interleave a read-modify-write cycle and lose data.
+const locks = new Map<string, Promise<unknown>>();
+
+async function withLock<T>(file: string, work: () => Promise<T>): Promise<T> {
+  const previous = locks.get(file) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  locks.set(file, gate);
+  await previous;
+  try {
+    return await work();
+  } finally {
+    release();
+    if (locks.get(file) === gate) locks.delete(file);
+  }
+}
+
 async function writeJson<T>(file: string, value: T) {
   await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(file, JSON.stringify(value, null, 2), "utf8");
+  const temp = `${file}.${randomUUID()}.tmp`;
+  await writeFile(temp, JSON.stringify(value, null, 2), "utf8");
+  const { rename } = await import("node:fs/promises");
+  await rename(temp, file);
 }
+
+const normalize = (username: string) => username.trim().toLowerCase();
 
 /* ---------- curated proof profiles ---------- */
 
 export async function getSavedProfile(username: string): Promise<SavedProfile | null> {
   if (process.env.DATABASE_URL) {
     try {
-      const user = await prisma.user.findUnique({
-        where: { username },
+      const user = await prisma.user.findFirst({
+        where: { username: { equals: username, mode: "insensitive" } },
         include: { projects: { where: { pinned: true }, orderBy: { createdAt: "asc" } } },
       });
       if (!user) return null;
@@ -62,7 +85,8 @@ export async function getSavedProfile(username: string): Promise<SavedProfile | 
     }
   }
   const all = await readJson<Record<string, SavedProfile>>(PROFILES_FILE, {});
-  return all[username] ?? null;
+  const key = Object.keys(all).find((item) => normalize(item) === normalize(username));
+  return key ? all[key] : null;
 }
 
 export async function saveSavedProfile(username: string, pinned: PinnedProject[]): Promise<SavedProfile> {
@@ -94,22 +118,59 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
     }
   }
 
-  const all = await readJson<Record<string, SavedProfile>>(PROFILES_FILE, {});
-  all[username] = record;
-  await writeJson(PROFILES_FILE, all);
-  return record;
+  return withLock(PROFILES_FILE, async () => {
+    const all = await readJson<Record<string, SavedProfile>>(PROFILES_FILE, {});
+    const existing = Object.keys(all).find((item) => normalize(item) === normalize(username));
+    if (existing && existing !== username) delete all[existing];
+    all[username] = record;
+    await writeJson(PROFILES_FILE, all);
+    return record;
+  });
 }
 
 export async function listSavedUsernames(): Promise<string[]> {
+  if (process.env.DATABASE_URL) {
+    try {
+      const users = await prisma.user.findMany({ select: { username: true }, orderBy: { username: "asc" } });
+      if (users.length) return users.map((user) => user.username);
+    } catch {
+      // Fall back to file store.
+    }
+  }
   const all = await readJson<Record<string, SavedProfile>>(PROFILES_FILE, {});
   return Object.keys(all);
+}
+
+export async function listProfiles(): Promise<SavedProfile[]> {
+  if (process.env.DATABASE_URL) {
+    try {
+      const users = await prisma.user.findMany({
+        include: { projects: { where: { pinned: true }, orderBy: { createdAt: "asc" } } },
+        orderBy: { username: "asc" },
+      });
+      if (users.length) {
+        return users.map((user) => ({
+          username: user.username,
+          pinned: user.projects.map((project) => ({
+            fullName: project.repoUrl?.replace("https://github.com/", "") ?? "",
+            story: project.story ?? project.description ?? "",
+          })),
+          updatedAt: user.updatedAt.toISOString(),
+        }));
+      }
+    } catch {
+      // Fall back to file store.
+    }
+  }
+  const all = await readJson<Record<string, SavedProfile>>(PROFILES_FILE, {});
+  return Object.values(all);
 }
 
 /* ---------- applications ---------- */
 
 export async function listApplications(username: string): Promise<Application[]> {
   const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
-  return all.filter((item) => item.username === username).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return all.filter((item) => normalize(item.username) === normalize(username)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function createApplication(
@@ -129,10 +190,12 @@ export async function createApplication(
     createdAt: now,
     updatedAt: now,
   };
-  const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
-  all.push(record);
-  await writeJson(APPLICATIONS_FILE, all);
-  return record;
+  return withLock(APPLICATIONS_FILE, async () => {
+    const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
+    all.push(record);
+    await writeJson(APPLICATIONS_FILE, all);
+    return record;
+  });
 }
 
 export async function updateApplication(
@@ -140,32 +203,38 @@ export async function updateApplication(
   id: string,
   patch: Partial<Pick<Application, "company" | "role" | "url" | "status" | "deadline" | "note">>,
 ): Promise<Application | null> {
-  const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
-  const index = all.findIndex((item) => item.id === id && item.username === username);
-  if (index === -1) return null;
-  const updated = { ...all[index], ...patch, updatedAt: new Date().toISOString() };
-  all[index] = updated;
-  await writeJson(APPLICATIONS_FILE, all);
-  return updated;
+  return withLock(APPLICATIONS_FILE, async () => {
+    const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
+    const index = all.findIndex((item) => item.id === id && normalize(item.username) === normalize(username));
+    if (index === -1) return null;
+    const updated = { ...all[index], ...patch, updatedAt: new Date().toISOString() };
+    all[index] = updated;
+    await writeJson(APPLICATIONS_FILE, all);
+    return updated;
+  });
 }
 
 export async function deleteApplication(username: string, id: string): Promise<boolean> {
-  const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
-  const next = all.filter((item) => !(item.id === id && item.username === username));
-  if (next.length === all.length) return false;
-  await writeJson(APPLICATIONS_FILE, next);
-  return true;
+  return withLock(APPLICATIONS_FILE, async () => {
+    const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
+    const next = all.filter((item) => !(item.id === id && normalize(item.username) === normalize(username)));
+    if (next.length === all.length) return false;
+    await writeJson(APPLICATIONS_FILE, next);
+    return true;
+  });
 }
 
 /* ---------- profile views ---------- */
 
 export async function recordView(username: string, referrer: string | null): Promise<void> {
-  const all = await readJson<ViewEvent[]>(VIEWS_FILE, []);
-  all.push({ username, referrer, createdAt: new Date().toISOString() });
-  await writeJson(VIEWS_FILE, all.slice(-2000));
+  await withLock(VIEWS_FILE, async () => {
+    const all = await readJson<ViewEvent[]>(VIEWS_FILE, []);
+    all.push({ username: normalize(username), referrer, createdAt: new Date().toISOString() });
+    await writeJson(VIEWS_FILE, all.slice(-2000));
+  });
 }
 
 export async function getViews(username: string): Promise<ViewEvent[]> {
   const all = await readJson<ViewEvent[]>(VIEWS_FILE, []);
-  return all.filter((item) => item.username === username);
+  return all.filter((item) => normalize(item.username) === normalize(username));
 }

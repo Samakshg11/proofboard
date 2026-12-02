@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE, signSession } from "@/lib/session";
 
 export async function GET(request: Request) {
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_LOGIN !== "true") {
+  // Demo login is on by default so the validation cohort can try the editor
+  // anywhere; set ALLOW_DEMO_LOGIN=false to turn it off for a real launch.
+  if (process.env.ALLOW_DEMO_LOGIN === "false") {
     return NextResponse.json({ error: "Demo login disabled" }, { status: 403 });
   }
 

@@ -22,24 +22,30 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
   const [followUps, setFollowUps] = useState<string[]>([]);
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
-  const [status, setStatus] = useState("");
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   async function load() {
     setLoading(true);
-    const [appsResponse, remindersResponse] = await Promise.all([
-      fetch("/api/applications"),
-      fetch("/api/reminders"),
-    ]);
-    if (appsResponse.ok) {
+    try {
+      const [appsResponse, remindersResponse] = await Promise.all([
+        fetch("/api/applications"),
+        fetch("/api/reminders"),
+      ]);
+      if (!appsResponse.ok) throw new Error("Could not load applications");
       const data = (await appsResponse.json()) as { applications: Application[] };
       setApplications(data.applications);
+      if (remindersResponse.ok) {
+        const reminders = (await remindersResponse.json()) as { followUps: Application[] };
+        setFollowUps(reminders.followUps.map((item) => item.id));
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not load applications");
+    } finally {
+      setLoading(false);
     }
-    if (remindersResponse.ok) {
-      const data = (await remindersResponse.json()) as { followUps: Application[] };
-      setFollowUps(data.followUps.map((item) => item.id));
-    }
-    setLoading(false);
   }
 
   useEffect(() => {
@@ -48,29 +54,59 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
 
   async function add(event: React.FormEvent) {
     event.preventDefault();
-    if (!company.trim() || !role.trim()) return;
-    await fetch("/api/applications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ company, role }),
-    });
-    setCompany("");
-    setRole("");
-    await load();
+    if (!company.trim() || !role.trim() || adding) return;
+    setAdding(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ company: company.trim(), role: role.trim() }),
+      });
+      if (!response.ok) {
+        const data = (await response.json()) as { error?: string };
+        throw new Error(data.error ?? "Could not add application");
+      }
+      setCompany("");
+      setRole("");
+      setMessage("Added. Move it to “teardown sent” once you send your proof link.");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not add application");
+    } finally {
+      setAdding(false);
+    }
   }
 
   async function changeStatus(id: string, next: string) {
-    await fetch("/api/applications", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status: next }),
-    });
-    await load();
+    setMessage("");
+    try {
+      const response = await fetch("/api/applications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: next }),
+      });
+      if (!response.ok) throw new Error("Could not update status");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not update status");
+    }
   }
 
   async function remove(id: string) {
-    await fetch(`/api/applications?id=${id}`, { method: "DELETE" });
-    await load();
+    if (confirmId !== id) {
+      setConfirmId(id);
+      return;
+    }
+    setConfirmId(null);
+    setMessage("");
+    try {
+      const response = await fetch(`/api/applications?id=${id}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Could not delete application");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not delete application");
+    }
   }
 
   if (!canEdit) return null;
@@ -83,12 +119,20 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
       </div>
 
       <form onSubmit={add} className="flex flex-wrap gap-3 rounded-2xl border border-line bg-panel p-5">
-        <input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Company" className="min-w-[160px] flex-1 rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent" />
-        <input value={role} onChange={(event) => setRole(event.target.value)} placeholder="Role" className="min-w-[160px] flex-1 rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent" />
-        <button className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink"><Plus size={15} /> Add</button>
+        <label className="min-w-[160px] flex-1">
+          <span className="sr-only">Company</span>
+          <input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Company" aria-label="Company" className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent" />
+        </label>
+        <label className="min-w-[160px] flex-1">
+          <span className="sr-only">Role</span>
+          <input value={role} onChange={(event) => setRole(event.target.value)} placeholder="Role" aria-label="Role" className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent" />
+        </label>
+        <button disabled={adding} className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50">
+          {adding ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Add
+        </button>
       </form>
 
-      {status && <p className="mono text-xs text-muted">{status}</p>}
+      <p aria-live="polite" className="mono min-h-4 text-xs text-muted">{message}</p>
       {loading && <Loader2 size={16} className="animate-spin text-accent" />}
 
       <div className="space-y-2">
@@ -99,18 +143,28 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
               <div className="text-xs text-muted">{application.role}</div>
             </div>
             {followUps.includes(application.id) && <span className="mono rounded-full border border-amber-400/40 px-2 py-1 text-[10px] text-amber-300">follow up</span>}
-            <select
-              value={application.status}
-              onChange={(event) => changeStatus(application.id, event.target.value)}
-              className="rounded-lg border border-line bg-ink px-2 py-1.5 text-xs"
-            >
-              {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
+            <label>
+              <span className="sr-only">Status for {application.company}</span>
+              <select
+                value={application.status}
+                onChange={(event) => changeStatus(application.id, event.target.value)}
+                className="rounded-lg border border-line bg-ink px-2 py-1.5 text-xs"
+              >
+                {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
+              </select>
+            </label>
             {application.url && <a href={application.url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">open</a>}
-            <button onClick={() => remove(application.id)} aria-label="Delete" className="text-muted hover:text-red-400"><Trash2 size={15} /></button>
+            <button
+              onClick={() => remove(application.id)}
+              onBlur={() => setConfirmId(null)}
+              aria-label={confirmId === application.id ? `Confirm delete ${application.company}` : `Delete ${application.company}`}
+              className={`text-xs ${confirmId === application.id ? "text-red-400" : "text-muted hover:text-red-400"}`}
+            >
+              {confirmId === application.id ? "Confirm delete" : <Trash2 size={15} />}
+            </button>
           </div>
         ))}
-        {!applications.length && <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No applications yet.</p>}
+        {!loading && !applications.length && <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No applications yet. Add your first outreach above.</p>}
       </div>
 
       <p className="text-xs text-muted">Tip: pair every application with a product teardown, then move it to <span className="text-accent">teardown sent</span>.</p>

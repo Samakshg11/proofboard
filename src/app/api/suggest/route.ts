@@ -16,10 +16,10 @@ export async function POST(request: Request) {
   if (!rateLimit(`ai:${user}`, 20)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
-  const suggestions = await suggestStory({
+  const result = await suggestStory({
     name: parsed.data.name,
     description: parsed.data.description ?? null,
     language: parsed.data.language ?? null,
   });
-  return NextResponse.json({ suggestions });
+  return NextResponse.json(result);
 }

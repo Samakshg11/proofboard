@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getViews, recordView } from "@/lib/store";
+import { rateLimit } from "@/lib/http";
 
 const schema = z.object({ username: z.string().min(1).max(39) });
 export const runtime = "nodejs";
@@ -12,6 +13,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
+  if (!rateLimit(`views:${ip}`, 20)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   await recordView(parsed.data.username, request.headers.get("referer"));
