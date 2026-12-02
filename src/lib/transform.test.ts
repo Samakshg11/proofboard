@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeStats, selectRepos, toProject } from "./transform";
+import { computeStats, selectRepos, sortReposByQuality, toProject } from "./transform";
 import type { GitHubProfileData, GitHubRepo } from "./github";
 
 const repo = (name: string, homepage: string | null = null): GitHubRepo => ({
@@ -25,6 +25,26 @@ describe("selectRepos", () => {
     const repos = [repo("a"), repo("b")];
     const selected = selectRepos(repos, [{ fullName: "sam/b" }, { fullName: "sam/missing" }, { fullName: "sam/a" }]);
     expect(selected.map((item) => item.name)).toEqual(["b", "a"]);
+  });
+});
+
+describe("sortReposByQuality", () => {
+  it("puts starred repos ahead of unstarred ones", () => {
+    const repos = [{ ...repo("plain"), stars: 0 }, { ...repo("popular"), stars: 12 }];
+    expect(sortReposByQuality(repos).map((item) => item.name)).toEqual(["popular", "plain"]);
+  });
+
+  it("breaks zero-star ties by completeness, not recency", () => {
+    const empty = { ...repo("empty"), description: null, topics: [], language: null, homepage: null };
+    const bare = { ...repo("bare"), description: null, topics: [] };
+    const complete = repo("complete", "https://complete.dev");
+    expect(sortReposByQuality([empty, bare, complete]).map((item) => item.name)).toEqual(["complete", "bare", "empty"]);
+  });
+
+  it("does not mutate the input", () => {
+    const repos = [repo("a"), repo("b", "https://b.dev")];
+    sortReposByQuality(repos);
+    expect(repos.map((item) => item.name)).toEqual(["a", "b"]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
+import { sortReposByQuality } from "@/lib/transform";
 
 export type GitHubRepo = {
   fullName: string;
@@ -77,11 +78,10 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
       per_page: 30,
       type: "owner",
     });
-    // Sort by star count descending so the most notable projects surface first.
-    // (Octokit only supports "name"|"pushed"|"updated"|"created" sort; we sort by stars afterward.)
-    repos = result.data
+    // "Best" is: community proof first, then how complete the repo looks.
+    // Ranking lives in transform.ts so it can be unit-tested.
+    repos = sortReposByQuality(result.data
       .filter((repo) => !repo.fork)
-      .sort((a, b) => (b.stargazers_count ?? 0) - (a.stargazers_count ?? 0))
       .map((repo) => ({
         fullName: repo.full_name,
         name: repo.name,
@@ -93,7 +93,7 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
         stars: repo.stargazers_count ?? 0,
         pushedAt: repo.pushed_at ?? null,
         fork: repo.fork,
-      }));
+      })));
   } catch {
     repos = [];
   }

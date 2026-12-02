@@ -108,7 +108,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       if (!response.ok) throw new Error(data.error ?? "Could not suggest");
       setSuggestions((current) => ({ ...current, [repo.fullName]: data.suggestions ?? [] }));
       setStatus(data.live
-        ? "AI-generated lines — pick one or edit it."
+        ? "AI-generated lines — review and edit before saving so every claim is yours."
         : "Live AI is busy right now, so these are starter lines. Edit them to fit your work.");
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not suggest");

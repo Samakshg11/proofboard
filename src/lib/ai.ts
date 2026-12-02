@@ -17,7 +17,11 @@ function fallback({ name, description, language }: Input): string[] {
 }
 
 const PROMPT = (input: Input) =>
-  `Write 3 short one-line proof-of-work descriptions (max 25 words each) for a developer portfolio. Project: ${input.name}. Description: ${input.description ?? "none"}. Language: ${input.language ?? "unknown"}. Focus on problem, shipped solution and result. Return one per line, no numbering.`;
+  `Write 3 short one-line proof-of-work descriptions (max 25 words each) for a developer portfolio. ` +
+  `Project: ${input.name}. Description: ${input.description ?? "none"}. Language: ${input.language ?? "unknown"}. ` +
+  `Write a problem + what was shipped. Use ONLY these facts. ` +
+  `Never invent numbers, percentages, users, revenue, dates, outcomes or metrics of any kind — if none were provided, describe the work without them. ` +
+  `Return one line per suggestion, no numbering.`;
 
 async function askModel(model: string, key: string, input: Input): Promise<string[]> {
   const response = await fetch(

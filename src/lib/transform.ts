@@ -23,6 +23,23 @@ export function toProject(repo: GitHubRepo, story: string | undefined, index: nu
   };
 }
 
+// Deterministic "best projects" ranking. Gemini never chooses projects —
+// it only drafts the one-line stories a builder then reviews.
+export function sortReposByQuality<T extends {
+  stars: number;
+  description: string | null;
+  homepage: string | null;
+  topics: string[];
+  language: string | null;
+}>(repos: T[]): T[] {
+  const completeness = (repo: T) =>
+    (repo.description ? 2 : 0) +
+    (repo.homepage ? 1 : 0) +
+    (repo.topics.length ? 1 : 0) +
+    (repo.language ? 1 : 0);
+  return [...repos].sort((a, b) => b.stars - a.stars || completeness(b) - completeness(a));
+}
+
 export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[]): GitHubRepo[] {
   if (!pinned.length) return repos.slice(0, 4);
   return pinned
