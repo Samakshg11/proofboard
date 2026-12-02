@@ -29,6 +29,10 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [loadedOnce, setLoadedOnce] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
 
+  // Signed-in users may browse any username, but can only save their own profile.
+  const isOwnProfile = username.trim().toLowerCase() === initialUsername.trim().toLowerCase();
+  const editable = canEdit && isOwnProfile;
+
   async function load() {
     requestRef.current?.abort();
     const controller = new AbortController();
@@ -76,6 +80,20 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       return;
     }
     setSelected([...selected, fullName]);
+  }
+
+  function quickFill() {
+    const top = repos.slice(0, 4);
+    if (!top.length) return;
+    setSelected(top.map((repo) => repo.fullName));
+    setStories((current) => {
+      const next = { ...current };
+      for (const repo of top) {
+        if (!next[repo.fullName]) next[repo.fullName] = repo.description ?? "";
+      }
+      return next;
+    });
+    setStatus(`Selected the top ${top.length} repos by stars. Edit their stories before saving.`);
   }
 
   async function suggest(repo: GitHubRepo) {
@@ -129,9 +147,15 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           {" "}For this demo: <Link href={`/api/demo-login?username=${username}`} className="underline">open the editor in demo mode</Link>.
         </div>
       )}
-      {canEdit && (
+      {editable && (
         <div className="mono rounded-xl border border-accent/20 bg-accent/5 px-4 py-2 text-xs text-accent">
           Editing as <span className="font-semibold">@{username}</span> — only this profile can be saved.
+        </div>
+      )}
+      {canEdit && !isOwnProfile && (
+        <div className="mono rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-2 text-xs text-amber-200">
+          Browsing <span className="font-semibold">@{username}</span> in read-only mode. Change the username back to
+          <button onClick={() => setUsername(initialUsername)} className="underline"> @{initialUsername}</button> to edit yours.
         </div>
       )}
 
@@ -141,14 +165,16 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           <input
             value={username}
             onChange={(event) => setUsername(event.target.value)}
-            disabled={canEdit}
             aria-label="GitHub username"
-            className="mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
+            className="mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent"
           />
         </label>
-        {!canEdit && (
-          <button onClick={load} disabled={loading} aria-label="Load repositories" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent disabled:opacity-50">
-            {loading ? <Loader2 size={16} className="animate-spin" /> : "Load repos"}
+        <button onClick={load} disabled={loading} aria-label="Load repositories" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent disabled:opacity-50">
+          {loading ? <Loader2 size={16} className="animate-spin" /> : "Load repos"}
+        </button>
+        {editable && (
+          <button onClick={quickFill} disabled={loading || repos.length === 0} className="rounded-lg border border-line px-4 py-2 text-sm text-muted hover:border-accent hover:text-accent disabled:opacity-50">
+            Pin top 4 by stars
           </button>
         )}
         <Link href={`/profile/${username}`} target="_blank" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-accent hover:underline">
@@ -156,7 +182,10 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         </Link>
       </div>
 
-      <p aria-live="polite" className="mono min-h-4 text-xs text-muted">{status}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p aria-live="polite" className="mono min-h-4 text-xs text-muted">{status}</p>
+        {editable && <span className="mono shrink-0 text-xs text-accent">{selected.length}/4 pinned</span>}
+      </div>
 
       {loading && (
         <div className="space-y-3" aria-label="Loading repositories">
@@ -187,7 +216,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                   type="checkbox"
                   checked={isSelected}
                   onChange={() => toggle(repo.fullName)}
-                  disabled={!canEdit}
+                  disabled={!editable}
                   className="mt-1 accent-[#a3e635]"
                   aria-label={`Pin ${repo.name}`}
                 />
@@ -207,13 +236,13 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                           placeholder="One line: what problem did this solve, and what did you ship?"
                           rows={2}
                           maxLength={STORY_LIMIT}
-                          disabled={!canEdit}
+                          disabled={!editable}
                           aria-label={`Story for ${repo.name}`}
                           className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
                         />
                         <span className="mono absolute bottom-2 right-2 text-[10px] text-muted">{story.length}/{STORY_LIMIT}</span>
                       </div>
-                      {canEdit && (
+                      {editable && (
                         <button onClick={() => suggest(repo)} disabled={suggesting === repo.fullName} className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline disabled:opacity-50">
                           {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines
                         </button>
@@ -236,7 +265,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         })}
       </div>
 
-      {canEdit && (
+      {editable && (
         <button
           onClick={save}
           disabled={saving || loading || selected.length === 0}
