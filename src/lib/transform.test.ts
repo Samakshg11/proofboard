@@ -11,6 +11,7 @@ const repo = (name: string, homepage: string | null = null): GitHubRepo => ({
   language: "TypeScript",
   topics: ["react"],
   stars: 5,
+  commits: 20,
   pushedAt: null,
   fork: false,
 });
@@ -32,6 +33,15 @@ describe("sortReposByQuality", () => {
   it("puts starred repos ahead of unstarred ones", () => {
     const repos = [{ ...repo("plain"), stars: 0 }, { ...repo("popular"), stars: 12 }];
     expect(sortReposByQuality(repos).map((item) => item.name)).toEqual(["popular", "plain"]);
+  });
+
+  it("uses real commit count when stars are equal", () => {
+    const repos = [
+      { ...repo("quiet"), stars: 0, commits: 3 },
+      { ...repo("workhorse"), stars: 0, commits: 159 },
+      { ...repo("medium"), stars: 0, commits: 40 },
+    ];
+    expect(sortReposByQuality(repos).map((item) => item.name)).toEqual(["workhorse", "medium", "quiet"]);
   });
 
   it("breaks zero-star ties by completeness, not recency", () => {

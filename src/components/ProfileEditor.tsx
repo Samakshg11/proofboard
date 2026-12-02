@@ -50,7 +50,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       setSelected(data.pinned.map((item) => item.fullName));
       setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
       setStatus(data.repos.length
-        ? `Loaded ${data.repos.length} repositories — sorted by stars, highest first.`
+        ? `Loaded ${data.repos.length} repositories — ranked by stars, then real commits in the last year.`
         : "No public repos found. Forks are excluded; check that the account has public projects.");
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -93,7 +93,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       }
       return next;
     });
-    setStatus(`Selected the top ${top.length} repos by stars. Edit their stories before saving.`);
+    setStatus(`Selected the top ${top.length} ranked repos. Edit their stories before saving.`);
   }
 
   async function suggest(repo: GitHubRepo) {
@@ -174,7 +174,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         </button>
         {editable && (
           <button onClick={quickFill} disabled={loading || repos.length === 0} className="rounded-lg border border-line px-4 py-2 text-sm text-muted hover:border-accent hover:text-accent disabled:opacity-50">
-            Pin top 4 by stars
+            Pin top 4 ranked
           </button>
         )}
         <Link href={`/profile/${username}`} target="_blank" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-accent hover:underline">
@@ -223,7 +223,9 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="mono text-sm font-medium">{repo.fullName}</h3>
-                    <span className="mono text-[10px] text-muted">★ {repo.stars} · {repo.language ?? "mixed"}</span>
+                    <span className="mono text-[10px] text-muted">
+                      ★ {repo.stars} · {repo.commits ?? 0} commits/yr · {repo.language ?? "mixed"}
+                    </span>
                   </div>
                   <p className="mt-1 text-xs text-muted">{repo.description ?? "No description on GitHub."}</p>
 

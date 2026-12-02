@@ -25,8 +25,11 @@ export function toProject(repo: GitHubRepo, story: string | undefined, index: nu
 
 // Deterministic "best projects" ranking. Gemini never chooses projects —
 // it only drafts the one-line stories a builder then reviews.
+// Order: outside validation (stars) → real work put in (commits in the last
+// year) → how presentable the repo is. Ties keep GitHub's original order.
 export function sortReposByQuality<T extends {
   stars: number;
+  commits?: number;
   description: string | null;
   homepage: string | null;
   topics: string[];
@@ -37,7 +40,11 @@ export function sortReposByQuality<T extends {
     (repo.homepage ? 1 : 0) +
     (repo.topics.length ? 1 : 0) +
     (repo.language ? 1 : 0);
-  return [...repos].sort((a, b) => b.stars - a.stars || completeness(b) - completeness(a));
+  return [...repos].sort((a, b) =>
+    b.stars - a.stars ||
+    (b.commits ?? 0) - (a.commits ?? 0) ||
+    completeness(b) - completeness(a)
+  );
 }
 
 export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[]): GitHubRepo[] {
