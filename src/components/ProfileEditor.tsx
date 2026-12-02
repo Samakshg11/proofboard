@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2, Save, ExternalLink, Sparkles } from "lucide-react";
 import type { GitHubRepo } from "@/lib/github";
 import type { PinnedProject } from "@/lib/store";
-import { rankingReasons } from "@/lib/transform";
+import { partitionRepos, rankingReasons } from "@/lib/transform";
 
 type ApiResponse = {
   username: string;
@@ -33,6 +33,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   // Signed-in users may browse any username, but can only save their own profile.
   const isOwnProfile = username.trim().toLowerCase() === initialUsername.trim().toLowerCase();
   const editable = canEdit && isOwnProfile;
+  const { recommended, other } = partitionRepos(repos);
+  const ordered = [...recommended, ...other];
 
   async function load() {
     requestRef.current?.abort();
@@ -84,7 +86,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   function quickFill() {
-    const top = repos.slice(0, 4);
+    const top = recommended.slice(0, 4);
     if (!top.length) return;
     setSelected(top.map((repo) => repo.fullName));
     setStories((current) => {
@@ -210,36 +212,51 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         <section className="rounded-2xl border border-accent/30 bg-accent/5 p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-accent">Recommended best projects</h2>
+              <h2 className="text-sm font-semibold text-accent">Recommended projects</h2>
               <p className="mt-1 max-w-2xl text-xs text-muted">
-                Ranked by outside validation (stars), then real work (commits in the last year), then how complete the repo is.
-                This is only a starting point — the projects you pin are what founders actually see.
+                Only repos that look like shipped work are recommended here — they need a description, topics, or stars.
+                Tutorials, clones and un-described repos are listed under “Other repositories” below. Commits show activity, not quality.
+                The projects you pin are what founders actually see.
               </p>
             </div>
-            {editable && (
+            {editable && recommended.length > 0 && (
               <button onClick={quickFill} disabled={loading} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50">
-                Pin these 4
+                Pin top {Math.min(recommended.length, 4)}
               </button>
             )}
           </div>
-          <ol className="mt-4 space-y-2">
-            {repos.slice(0, 4).map((repo, i) => (
-              <li key={repo.fullName} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-ink px-3 py-2 text-xs">
-                <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
-                <span className="mono font-medium">{repo.name}</span>
-                <span className="text-muted">{rankingReasons(repo).join(" · ") || "no public signal yet"}</span>
-              </li>
-            ))}
-          </ol>
+          {recommended.length ? (
+            <ol className="mt-4 space-y-2">
+              {recommended.slice(0, 4).map((repo, i) => (
+                <li key={repo.fullName} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-ink px-3 py-2 text-xs">
+                  <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
+                  <span className="mono font-medium">{repo.name}</span>
+                  <span className="text-muted">{rankingReasons(repo).join(" · ")}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="mono mt-4 rounded-lg border border-dashed border-line p-4 text-xs text-muted">
+              No repos look like shipped work yet. Add a description or topics on GitHub, or pin any repo manually below.
+            </p>
+          )}
         </section>
       )}
 
       <div className="space-y-3">
-        {repos.map((repo, i) => {
+        {ordered.map((repo, i) => {
           const isSelected = selected.includes(repo.fullName);
           const story = stories[repo.fullName] ?? "";
+          const isPick = i < recommended.length;
           return (
-            <div key={repo.fullName} className={`rounded-2xl border p-5 transition-colors ${isSelected ? "border-accent/60 bg-panel" : "border-line bg-panel/60"}`}>
+            <Fragment key={repo.fullName}>
+            {i === recommended.length && other.length > 0 && (
+              <div className="pt-6">
+                <h3 className="text-sm font-semibold">Other repositories</h3>
+                <p className="mt-1 text-xs text-muted">No description, topics or stars — likely learning exercises or clones. Pin them anyway if they are your best work.</p>
+              </div>
+            )}
+            <div className={`rounded-2xl border p-5 transition-colors ${isSelected ? "border-accent/60 bg-panel" : "border-line bg-panel/60"}`}>
               <div className="flex items-start gap-3">
                 <input
                   type="checkbox"
@@ -253,7 +270,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="mono text-sm font-medium">
                       {repo.fullName}
-                      {i < 4 && <span className="mono ml-2 rounded border border-accent/40 px-1.5 py-0.5 text-[9px] text-accent">TOP PICK #{i + 1}</span>}
+                      {isPick && <span className="mono ml-2 rounded border border-accent/40 px-1.5 py-0.5 text-[9px] text-accent">TOP PICK #{i + 1}</span>}
                     </h3>
                     <span className="mono text-[10px] text-muted">
                       ★ {repo.stars} · {repo.commits ?? 0} commits/yr · {repo.language ?? "mixed"}
@@ -295,6 +312,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                 </div>
               </div>
             </div>
+            </Fragment>
           );
         })}
       </div>

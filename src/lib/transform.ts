@@ -49,18 +49,38 @@ export function sortReposByQuality<T extends {
   );
 }
 
+// A learning exercise can have hundreds of commits (tutorials, clones,
+// portfolios). Commits measure activity, not whether something is a project.
+// Only recommend repos that show a real project signal.
+const LEARNING_NAME = /(learn|tutorial|practice|clone|playground|assignment|bootcamp|course|sample|exercise|demo|test)/i;
+
+export function isProjectLike(repo: GitHubRepo): boolean {
+  if (LEARNING_NAME.test(repo.name)) return false;
+  return Boolean(repo.description?.trim()) || repo.topics.length > 0 || repo.stars > 0;
+}
+
+export function partitionRepos(repos: GitHubRepo[]): { recommended: GitHubRepo[]; other: GitHubRepo[] } {
+  return {
+    recommended: repos.filter(isProjectLike),
+    other: repos.filter((repo) => !isProjectLike(repo)),
+  };
+}
+
 export function rankingReasons(repo: GitHubRepo): string[] {
   const reasons: string[] = [];
-  if (repo.stars > 0) reasons.push(`${repo.stars} stars from other developers`);
-  if (repo.commits > 0) reasons.push(`${repo.commits} commits in the last year`);
-  if (repo.homepage) reasons.push("live demo link");
-  if (repo.description) reasons.push("described on GitHub");
+  if (repo.description?.trim()) reasons.push("described on GitHub");
   if (repo.topics.length) reasons.push(`${repo.topics.length} topics`);
+  if (repo.stars > 0) reasons.push(`${repo.stars} stars from other developers`);
+  if (repo.homepage) reasons.push("live demo link");
+  if (repo.commits > 0) reasons.push(`${repo.commits} commits in the last year`);
   return reasons;
 }
 
 export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[]): GitHubRepo[] {
-  if (!pinned.length) return repos.slice(0, 4);
+  if (!pinned.length) {
+    const recommended = partitionRepos(repos).recommended;
+    return (recommended.length ? recommended : repos).slice(0, 4);
+  }
   return pinned
     .map((item) => repos.find((repo) => repo.fullName === item.fullName))
     .filter((repo): repo is GitHubRepo => Boolean(repo));

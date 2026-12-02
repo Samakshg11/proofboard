@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeStats, selectRepos, sortReposByQuality, toProject } from "./transform";
+import { computeStats, isProjectLike, partitionRepos, selectRepos, sortReposByQuality, toProject } from "./transform";
 import type { GitHubProfileData, GitHubRepo } from "./github";
 
 const repo = (name: string, homepage: string | null = null): GitHubRepo => ({
@@ -55,6 +55,25 @@ describe("sortReposByQuality", () => {
     const repos = [repo("a"), repo("b", "https://b.dev")];
     sortReposByQuality(repos);
     expect(repos.map((item) => item.name)).toEqual(["a", "b"]);
+  });
+});
+
+describe("partitionRepos", () => {
+  it("keeps only real-looking projects for the recommended list", () => {
+    const learning = { ...repo("react-learning"), description: null, topics: [], commits: 129 };
+    const ship = repo("quickfix-client", "https://quickfix-client.onrender.com");
+    const split = partitionRepos([learning, ship]);
+    expect(split.recommended.map((item) => item.name)).toEqual(["quickfix-client"]);
+    expect(split.other.map((item) => item.name)).toEqual(["react-learning"]);
+  });
+
+  it("excludes clones and learning exercises by name", () => {
+    expect(isProjectLike({ ...repo("youtube-clone"), description: "A youtube clone", topics: ["react"] } as GitHubRepo)).toBe(false);
+    expect(isProjectLike({ ...repo("react-learning"), description: null, topics: [] } as GitHubRepo)).toBe(false);
+  });
+
+  it("keeps starred repos even without a description", () => {
+    expect(isProjectLike({ ...repo("popular"), stars: 5, description: null } as GitHubRepo)).toBe(true);
   });
 });
 
