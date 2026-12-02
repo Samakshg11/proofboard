@@ -14,7 +14,7 @@ type ApiResponse = {
   repos: GitHubRepo[];
   mergedPrs: number;
   pinned: PinnedProject[];
-  selections?: RepoScore[];
+  selections?: { username: string; generated_at: string; selected: RepoScore[]; rejected: { repo: string; reason: string }[]; warnings: string[] };
 };
 
 const STORY_LIMIT = 280;
@@ -53,7 +53,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       if (!response.ok) throw new Error(data.error ?? "Failed to load");
       if (controller.signal.aborted) return;
       setRepos(data.repos);
-      setSelections(data.selections ?? []);
+      setSelections(data.selections?.selected ?? []);
       setSelected(data.pinned.map((item) => item.fullName));
       setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
       setStatus(data.repos.length
@@ -212,7 +212,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       {!loading && loadedOnce && repos.length === 0 && (
         <div className="rounded-xl border border-dashed border-line p-8 text-center">
           <p className="text-sm font-medium">No public repositories to show</p>
-          <p className="mt-2 text-sm text-muted">No public repositories to show. Add a public project on GitHub, then press “Load repos” again.</p>
+          <p className="mt-2 text-sm text-muted">Add a public project on GitHub, then press “Load repos” again.</p>
         </div>
       )}
 
