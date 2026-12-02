@@ -11,6 +11,9 @@
 - [x] Session auth (GitHub OAuth + local demo login)
 - [x] ETag caching and rate limits on public APIs
 - [x] Health endpoint, unit tests, CI workflow
+- [x] Validation polish: demo onboarding, resilient share + OG previews, honest labels,
+  AI fallback chain, loading/empty/error states, GitHub caching, case-insensitive data,
+  atomic writes, searchable DB-aware directory
 - [ ] Redis queue + email digests
 - [ ] Stripe paid tier
 - [ ] Deploy and validate with 20 students

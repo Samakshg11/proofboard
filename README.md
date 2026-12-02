@@ -39,9 +39,10 @@ For local editing, visit `/api/demo-login?username=samakshg11`.
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Real GitHub OAuth sign-in |
 | `AUTH_SECRET` | Signs session cookies |
 | `DATABASE_URL` | Use Postgres instead of JSON file store |
-| `GEMINI_API_KEY` | AI-written proof lines |
-| `NEXT_PUBLIC_APP_URL` | Correct OAuth redirects when deployed |
-| `ALLOW_DEMO_LOGIN` | Enable demo login in production (default off) |
+| `GEMINI_API_KEY` | AI-written proof lines (falls back to starter lines when Google is busy) |
+| `GEMINI_MODEL` | Comma-separated Gemini model fallback chain (default `gemini-3.8-flash,gemini-3.5-flash,gemini-flash-lite-latest`) |
+| `NEXT_PUBLIC_APP_URL` | Correct OAuth redirects and social preview URLs when deployed |
+| `ALLOW_DEMO_LOGIN` | Set to `false` to disable demo login (on by default for validation) |
 
 ## Scripts
 
