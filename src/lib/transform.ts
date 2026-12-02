@@ -18,6 +18,8 @@ export function toProject(repo: GitHubRepo, story: string | undefined, index: nu
     stack: [repo.language, ...repo.topics.slice(0, 2)].filter((item): item is string => Boolean(item)),
     demoUrl: repo.homepage,
     repoUrl: repo.htmlUrl,
+    stars: repo.stars,
+    commits: repo.commits ?? 0,
     accent: accents[index % accents.length],
     icon: icons[index % icons.length],
   };
@@ -45,6 +47,16 @@ export function sortReposByQuality<T extends {
     (b.commits ?? 0) - (a.commits ?? 0) ||
     completeness(b) - completeness(a)
   );
+}
+
+export function rankingReasons(repo: GitHubRepo): string[] {
+  const reasons: string[] = [];
+  if (repo.stars > 0) reasons.push(`${repo.stars} stars from other developers`);
+  if (repo.commits > 0) reasons.push(`${repo.commits} commits in the last year`);
+  if (repo.homepage) reasons.push("live demo link");
+  if (repo.description) reasons.push("described on GitHub");
+  if (repo.topics.length) reasons.push(`${repo.topics.length} topics`);
+  return reasons;
 }
 
 export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[]): GitHubRepo[] {

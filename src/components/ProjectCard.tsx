@@ -43,6 +43,12 @@ export function ProjectCard({ project }: { project: Project }) {
           ))}
         </div>
 
+        <div className="mono flex flex-wrap items-center gap-3 border-t border-line pt-3 text-[10px] text-muted">
+          <span>{project.commits} commits in the last year</span>
+          <span>★ {project.stars}</span>
+          <span className="text-accent">GitHub-sourced</span>
+        </div>
+
         <div className="flex items-center gap-4 border-t border-line pt-4 text-xs">
           {project.demoUrl && (
             <a href={project.demoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-accent hover:underline">

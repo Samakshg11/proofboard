@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, Save, ExternalLink, Sparkles } from "lucide-react";
 import type { GitHubRepo } from "@/lib/github";
 import type { PinnedProject } from "@/lib/store";
+import { rankingReasons } from "@/lib/transform";
 
 type ApiResponse = {
   username: string;
@@ -205,8 +206,36 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         </div>
       )}
 
+      {!loading && repos.length > 0 && (
+        <section className="rounded-2xl border border-accent/30 bg-accent/5 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-accent">Recommended best projects</h2>
+              <p className="mt-1 max-w-2xl text-xs text-muted">
+                Ranked by outside validation (stars), then real work (commits in the last year), then how complete the repo is.
+                This is only a starting point — the projects you pin are what founders actually see.
+              </p>
+            </div>
+            {editable && (
+              <button onClick={quickFill} disabled={loading} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50">
+                Pin these 4
+              </button>
+            )}
+          </div>
+          <ol className="mt-4 space-y-2">
+            {repos.slice(0, 4).map((repo, i) => (
+              <li key={repo.fullName} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-ink px-3 py-2 text-xs">
+                <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
+                <span className="mono font-medium">{repo.name}</span>
+                <span className="text-muted">{rankingReasons(repo).join(" · ") || "no public signal yet"}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+
       <div className="space-y-3">
-        {repos.map((repo) => {
+        {repos.map((repo, i) => {
           const isSelected = selected.includes(repo.fullName);
           const story = stories[repo.fullName] ?? "";
           return (
@@ -222,7 +251,10 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                 />
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="mono text-sm font-medium">{repo.fullName}</h3>
+                    <h3 className="mono text-sm font-medium">
+                      {repo.fullName}
+                      {i < 4 && <span className="mono ml-2 rounded border border-accent/40 px-1.5 py-0.5 text-[9px] text-accent">TOP PICK #{i + 1}</span>}
+                    </h3>
                     <span className="mono text-[10px] text-muted">
                       ★ {repo.stars} · {repo.commits ?? 0} commits/yr · {repo.language ?? "mixed"}
                     </span>

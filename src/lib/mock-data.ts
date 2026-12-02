@@ -4,6 +4,8 @@ export type Project = {
   stack: string[];
   demoUrl?: string | null;
   repoUrl: string;
+  stars: number;
+  commits: number;
   accent: "lime" | "sky" | "violet" | "amber";
   icon: "chat" | "heart" | "wrench" | "code";
 };
