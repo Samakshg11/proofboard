@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { fetchGitHubProfile } from "@/lib/github";
+import { asciiText, getRepoReceipts, type PrReceipt } from "@/lib/receipts";
 import { getSavedProfile } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
   let stars = 0;
   let commits = 0;
   let heatmap: number[] = [];
+  let fullName = "";
+  let receipts: PrReceipt[] = [];
 
   try {
     const profile = await fetchGitHubProfile(username);
@@ -34,6 +37,7 @@ export async function GET(request: Request) {
 
     if (repo) {
       repoName = repo.name;
+      fullName = repo.fullName;
       language = repo.language;
       stars = repo.stars;
       commits = repo.commits ?? 0;
@@ -42,6 +46,12 @@ export async function GET(request: Request) {
     demoUrl = pin?.demoUrl || repo?.homepage || null;
   } catch {
     // GitHub unavailable: the card still renders the identity of the link.
+  }
+
+  if (fullName) {
+    // Only receipts with a real diff size earn space on the card.
+    const result = await getRepoReceipts(username, fullName, 2).catch(() => ({ receipts: [], total: 0 }));
+    receipts = result.receipts.filter((item) => item.additions !== null && item.deletions !== null);
   }
 
   // Sample the daily grid into 52 weekly-ish bars for a compact activity strip.
@@ -99,7 +109,7 @@ export async function GET(request: Request) {
             {repoName.length > 34 ? `${repoName.slice(0, 33)}...` : repoName}
           </div>
           <div style={{ ...box, fontSize: 26, color: "#a1a1a6", lineHeight: 1.35, maxWidth: 940 }}>
-            {story.length > 150 ? `${story.slice(0, 149)}...` : story}
+            {asciiText(story, receipts.length ? 118 : 150)}
           </div>
         </div>
 
@@ -144,14 +154,48 @@ export async function GET(request: Request) {
             )}
           </div>
 
-          <div style={{ ...box, alignItems: "flex-end", gap: 5, height: 74 }}>
+          {receipts.length > 0 && (
+            <div style={{ ...box, flexDirection: "column", gap: 6 }}>
+              <div
+                style={{
+                  ...box,
+                  fontSize: 13,
+                  letterSpacing: 2,
+                  textTransform: "uppercase",
+                  color: "#6f6f7a",
+                }}
+              >
+                Merged pull requests
+              </div>
+              {receipts.map((receipt) => (
+                <div
+                  key={receipt.number}
+                  style={{ ...box, alignItems: "center", gap: 12, fontSize: 20, color: "#d7d7dd" }}
+                >
+                  <div style={{ ...box, color: "#8e8e98" }}>#{receipt.number}</div>
+                  <div style={{ ...box, whiteSpace: "nowrap", overflow: "hidden", maxWidth: 560 }}>
+                    {asciiText(receipt.title, 44)}
+                  </div>
+                  <div style={{ ...box, marginLeft: "auto", gap: 10 }}>
+                    <div style={{ ...box, color: "#63d59f" }}>+{receipt.additions}</div>
+                    <div style={{ ...box, color: "#e08a94" }}>-{receipt.deletions}</div>
+                    <div style={{ ...box, color: "#8e8e98", fontSize: 17 }}>
+                      {receipt.reviews === 1 ? "1 review" : `${receipt.reviews ?? 0} reviews`}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ ...box, alignItems: "flex-end", gap: 5, height: receipts.length ? 54 : 74 }}>
             {bars.map((level, index) => (
               <div
                 key={index}
                 style={{
                   ...box,
                   width: 14,
-                  height: 18 + Math.min(4, Math.max(0, level)) * 13,
+                  height: (receipts.length ? 12 : 18) + Math.min(4, Math.max(0, level)) * (receipts.length ? 9 : 13),
                   borderRadius: 4,
                   backgroundColor:
                     level > 0

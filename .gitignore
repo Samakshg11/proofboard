@@ -10,3 +10,4 @@ playwright-report
 data/profiles.json
 data/applications.json
 data/views.json
+data/receipts.json

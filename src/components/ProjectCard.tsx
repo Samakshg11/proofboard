@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowUpRight, Check, Github, MessageSquare, HeartPulse, Share2, Wrench, Code2 } from "lucide-react";
 import type { Project } from "@/lib/mock-data";
 import { trackPointer } from "@/components/Spotlight";
@@ -57,7 +58,15 @@ export function ProjectCard({ project }: { project: Project }) {
 
       <div className="flex flex-1 flex-col gap-3 border-t border-white/[0.15] p-5">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-[16px] font-semibold tracking-tight">{project.title}</h3>
+          <h3 className="text-[16px] font-semibold tracking-tight">
+            {path ? (
+              <Link href={path} className="transition-colors hover:text-accent-2">
+                {project.title}
+              </Link>
+            ) : (
+              project.title
+            )}
+          </h3>
           <span className="mono shrink-0 rounded-full border border-white/[0.15] px-2 py-0.5 text-[11px] uppercase tracking-wider text-faint">
             github
           </span>
@@ -89,14 +98,22 @@ export function ProjectCard({ project }: { project: Project }) {
             <Github size={13} /> Source
           </a>
           {path && (
-            <button
-              onClick={shareCard}
-              aria-label={`Copy share card link for ${project.title}`}
-              className="ml-auto inline-flex items-center gap-1.5 text-faint transition-colors hover:text-text"
-            >
-              {copied ? <Check size={13} className="text-accent" /> : <Share2 size={13} />}
-              {copied ? "Copied" : "Share card"}
-            </button>
+            <>
+              <Link
+                href={path}
+                className="ml-auto inline-flex items-center gap-1.5 text-faint transition-colors hover:text-text"
+              >
+                Project page <ArrowUpRight size={12} />
+              </Link>
+              <button
+                onClick={shareCard}
+                aria-label={`Copy share card link for ${project.title}`}
+                className="inline-flex items-center gap-1.5 text-faint transition-colors hover:text-text"
+              >
+                {copied ? <Check size={13} className="text-accent" /> : <Share2 size={13} />}
+                {copied ? "Copied" : "Share card"}
+              </button>
+            </>
           )}
         </div>
       </div>
