@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { ArrowUpRight, LogOut } from "lucide-react";
 import { ProfileEditor } from "@/components/ProfileEditor";
 import { ApplicationsBoard } from "@/components/ApplicationsBoard";
 import { Analytics } from "@/components/Analytics";
+import { Reveal } from "@/components/Reveal";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { sessionUser } from "@/lib/session";
 
 export default async function Dashboard({
@@ -14,30 +18,49 @@ export default async function Dashboard({
   const username = user ?? params.username ?? "samakshg11";
 
   return (
-    <main className="relative min-h-screen">
-      <div className="grid-bg absolute inset-0 opacity-30" />
-      <div className="relative mx-auto max-w-4xl px-6 py-12">
-        <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="mono text-xs text-accent">proofboard / editor</div>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight">Build your proof profile</h1>
-            <p className="mt-2 max-w-2xl text-sm text-muted">
-              Pick your best repos, add one line about what you shipped, and track the founders you reach.
-            </p>
-          </div>
-          <div className="flex gap-4 text-xs">
-            <Link href="/explore" className="text-muted hover:text-accent">Explore</Link>
-            <Link href={`/profile/${username}`} className="text-muted hover:text-accent">Public page</Link>
-            {user && <Link href="/api/logout" className="text-muted hover:text-accent">Sign out</Link>}
-          </div>
-        </header>
+    <>
+      <SiteHeader username={user ?? undefined} />
+      <main className="relative flex-1">
+        <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-[420px]" />
 
-        <div className="space-y-14">
-          <ProfileEditor initialUsername={username} canEdit={Boolean(user)} />
-          <Analytics username={username} />
-          <ApplicationsBoard canEdit={Boolean(user)} />
+        <div className="relative mx-auto max-w-7xl px-6 pb-24 pt-14">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <p className="eyebrow">Editor</p>
+              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Build your proof profile</h1>
+              <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
+                Pick your best repos, add one line about what you shipped, and track the founders you reach.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={`/profile/${username}`} className="btn btn-ghost">
+                Public page <ArrowUpRight size={13} />
+              </Link>
+              {user && (
+                <Link href="/api/logout" className="btn btn-ghost">
+                  <LogOut size={13} /> Sign out
+                </Link>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-14 grid gap-14 border-t border-white/[0.13] pt-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 xl:gap-16">
+            <Reveal className="min-w-0">
+              <ProfileEditor initialUsername={username} canEdit={Boolean(user)} />
+            </Reveal>
+
+            <aside className="min-w-0 space-y-14 lg:border-l lg:border-white/[0.1] lg:pl-10 xl:pl-12">
+              <Reveal delay={120}>
+                <Analytics username={username} />
+              </Reveal>
+              <Reveal delay={200} className="border-t border-white/[0.13] pt-12">
+                <ApplicationsBoard canEdit={Boolean(user)} />
+              </Reveal>
+            </aside>
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

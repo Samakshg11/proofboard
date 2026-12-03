@@ -20,6 +20,17 @@ type ApiResponse = {
 
 const STORY_LIMIT = 280;
 
+// Readable names for the internal category slugs, so the UI never shows raw keys.
+const CATEGORY_LABEL: Record<string, string> = {
+  fullstack: "Full-stack",
+  "backend/api": "Backend & API",
+  frontend: "Frontend",
+  "data/ml": "Data & ML",
+  "systems/devops": "Systems & DevOps",
+  mobile: "Mobile",
+  other: "General",
+};
+
 export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: string; canEdit: boolean }) {
   const [username, setUsername] = useState(initialUsername);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -160,84 +171,92 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 pb-4">
       {!canEdit && (
-        <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">
-          You are browsing in read-only mode. <Link href="/api/auth/github" className="underline">Sign in with GitHub</Link> to edit your own profile.
-          {" "}For this demo: <Link href={`/api/demo-login?username=${username}`} className="underline">open the editor in demo mode</Link>.
+        <div className="rounded-[20px] border border-white/[0.15] bg-white/[0.07] p-4 text-[16px] text-muted">
+          You are browsing in read-only mode.{" "}
+          <Link href="/api/auth/github" className="text-accent hover:underline">Sign in with GitHub</Link> to edit your own profile.
+          {" "}For this demo:{" "}
+          <Link href={`/api/demo-login?username=${username}`} className="text-accent hover:underline">open the editor in demo mode</Link>.
         </div>
       )}
       {editable && (
-        <div className="mono rounded-xl border border-accent/20 bg-accent/5 px-4 py-2 text-xs text-accent">
+        <div className="mono flex items-center gap-2 rounded-full border border-accent/25 bg-accent/[0.07] px-4 py-2 text-[14px] text-accent-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
           Editing as <span className="font-semibold">@{username}</span> — only this profile can be saved.
         </div>
       )}
       {canEdit && !isOwnProfile && (
-        <div className="mono rounded-xl border border-amber-400/30 bg-amber-400/5 px-4 py-2 text-xs text-amber-200">
+        <div className="mono rounded-[20px] border border-amber-400/20 bg-amber-400/[0.05] px-4 py-2.5 text-[14px] text-amber-200/90">
           Browsing <span className="font-semibold">@{username}</span> in read-only mode. Change the username back to
-          <button onClick={() => setUsername(initialUsername)} className="underline"> @{initialUsername}</button> to edit yours.
+          <button onClick={() => setUsername(initialUsername)} className="ml-1 underline">@{initialUsername}</button> to edit yours.
         </div>
       )}
 
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-panel p-5">
-        <label className="flex-1">
-          <span className="mono block text-[10px] uppercase tracking-wider text-muted">GitHub username</span>
-          <input
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-            aria-label="GitHub username"
-            className="mt-2 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-        </label>
-        <button onClick={load} disabled={loading} aria-label="Load repositories" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent disabled:opacity-50">
-          {loading ? <Loader2 size={16} className="animate-spin" /> : "Load repos"}
-        </button>
-        {editable && (
-          <button onClick={quickFill} disabled={loading || repos.length === 0} className="rounded-lg border border-line px-4 py-2 text-sm text-muted hover:border-accent hover:text-accent disabled:opacity-50">
-            Pin top 4 ranked
+      <div className="surface p-5">
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-[220px] flex-1">
+            <span className="label">GitHub username</span>
+            <input
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              aria-label="GitHub username"
+              className="field mt-2"
+            />
+          </label>
+          <button onClick={load} disabled={loading} aria-label="Load repositories" className="btn btn-ghost">
+            {loading ? <Loader2 size={15} className="animate-spin" /> : "Load repos"}
           </button>
-        )}
-        <Link href={`/profile/${username}`} target="_blank" className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-accent hover:underline">
-          View profile <ExternalLink size={13} />
-        </Link>
+          {editable && (
+            <button onClick={quickFill} disabled={loading || repos.length === 0} className="btn btn-ghost">
+              Pin top 4 ranked
+            </button>
+          )}
+          <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost">
+            View profile <ExternalLink size={13} />
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-3">
-        <p aria-live="polite" className="mono min-h-4 text-xs text-muted">{status}</p>
-        {editable && <span className="mono shrink-0 text-xs text-accent">{selected.length}/4 pinned</span>}
+        <p aria-live="polite" className="mono min-h-4 text-[14px] text-faint">{status}</p>
+        {editable && <span className="mono shrink-0 text-[14px] text-accent">{selected.length}/4 pinned</span>}
       </div>
 
       {loading && (
         <div className="space-y-3" aria-label="Loading repositories">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="animate-pulse rounded-2xl border border-line bg-panel/60 p-5">
-              <div className="h-3 w-2/5 rounded bg-panel-2" />
-              <div className="mt-3 h-2 w-4/5 rounded bg-panel-2" />
+            <div key={i} className="surface p-5">
+              <div className="skeleton h-3 w-2/5" />
+              <div className="skeleton mt-3 h-2 w-4/5 opacity-70" />
             </div>
           ))}
         </div>
       )}
 
       {!loading && loadedOnce && repos.length === 0 && (
-        <div className="rounded-xl border border-dashed border-line p-8 text-center">
-          <p className="text-sm font-medium">No public repositories to show</p>
-          <p className="mt-2 text-sm text-muted">Add a public project on GitHub, then press “Load repos” again.</p>
+        <div className="rounded-[20px] border border-dashed border-white/[0.15] p-10 text-center">
+          <p className="text-[16px] font-medium">No public repositories to show</p>
+          <p className="mt-2 text-[16px] text-muted">Add a public project on GitHub, then press “Load repos” again.</p>
         </div>
       )}
 
       {!loading && repos.length > 0 && (
-        <section className="rounded-2xl border border-accent/30 bg-accent/5 p-5">
+        <section className="surface p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-accent">Recommended projects</h2>
-              <p className="mt-1 max-w-2xl text-xs text-muted">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[16px] font-semibold text-accent">Recommended projects</h2>
+                <span className="label">Shortlist</span>
+              </div>
+              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
                 Only repos that look like shipped work are recommended here — they need a description, topics, or stars.
                 Tutorials, clones and un-described repos are listed under “Other repositories” below. Commits show activity, not quality.
                 The projects you pin are what founders actually see.
               </p>
             </div>
             {editable && selections.length > 0 && (
-              <button onClick={quickFill} disabled={loading} className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-ink disabled:opacity-50">
+              <button onClick={quickFill} disabled={loading} className="btn btn-primary shrink-0">
                 Pin top {Math.min(selections.length, 4)}
               </button>
             )}
@@ -250,26 +269,33 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                 const why = selection.llmSummary ?? rankingReasons(repo).join(" · ");
                 const evidence = selection.evidence.slice(0, 3);
                 return (
-                  <li key={selection.repo} className="rounded-lg border border-line bg-ink px-3 py-2 text-xs">
+                  <li key={selection.repo} className="rounded-xl border border-white/[0.13] bg-white/[0.03] px-3.5 py-2.5 text-[15px]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
                       <span className="mono font-medium">{repo.name}</span>
-                      <span className="mono rounded border border-line px-1.5 py-0.5 text-[9px] uppercase tracking-wider text-muted">{selection.category}</span>
-                      <span className="mono font-semibold text-accent">{selection.score}</span>
+                      <span className="mono rounded-full border border-white/[0.15] px-2 py-0.5 text-[12px] text-faint">
+                        {CATEGORY_LABEL[selection.category] ?? selection.category}
+                      </span>
+                      <span className="mono ml-auto text-[12px] text-faint">
+                        signal <span className="font-semibold text-accent">{selection.score}/100</span>
+                      </span>
                     </div>
-                    <p className="mt-1 text-muted">{why}.</p>
+                    <p className="mt-1.5 text-muted">{why}.</p>
                     {evidence.length > 0 && (
-                      <p className="mono mt-1 text-[11px] text-muted">Evidence: {evidence.join(" · ")}</p>
+                      <p className="mono mt-1 text-[13px] text-faint">Why it ranks: {evidence.join(" · ")}</p>
                     )}
                   </li>
                 );
               })}
             </ol>
           ) : (
-            <p className="mono mt-4 rounded-lg border border-dashed border-line p-4 text-xs text-muted">
+            <p className="mono mt-4 rounded-xl border border-dashed border-white/[0.15] p-5 text-[14px] text-faint">
               No repos look like shipped work yet. Add a description or topics on GitHub, or pin any repo manually below.
             </p>
           )}
+          <p className="mt-4 text-[14px] text-faint">
+            These are suggestions, not saved picks — tick a repo below and press Save profile to publish it.
+          </p>
         </section>
       )}
 
@@ -281,93 +307,106 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           const isPick = rank !== undefined && rank < 4;
           return (
             <Fragment key={repo.fullName}>
-            {i === recommended.length && other.length > 0 && (
-              <div className="pt-6">
-                <h3 className="text-sm font-semibold">Other repositories</h3>
-                <p className="mt-1 text-xs text-muted">No description, topics or stars — likely learning exercises or clones. Pin them anyway if they are your best work.</p>
-              </div>
-            )}
-            <div className={`rounded-2xl border p-5 transition-colors ${isSelected ? "border-accent/60 bg-panel" : "border-line bg-panel/60"}`}>
-              <div className="flex items-start gap-3">
-                <input
-                  type="checkbox"
-                  checked={isSelected}
-                  onChange={() => toggle(repo.fullName)}
-                  disabled={!editable}
-                  className="mt-1 accent-[#a3e635]"
-                  aria-label={`Pin ${repo.name}`}
-                />
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="mono text-sm font-medium">
-                      {repo.fullName}
-                      {isPick && <span className="mono ml-2 rounded border border-accent/40 px-1.5 py-0.5 text-[9px] text-accent">TOP PICK #{rank! + 1}</span>}
-                    </h3>
-                    <span className="mono text-[10px] text-muted">
-                      ★ {repo.stars} · {repo.commits ?? 0} commits/yr · {repo.language ?? "mixed"}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs text-muted">{repo.description ?? "No description on GitHub."}</p>
-
-                  {isSelected && (
-                    <div className="mt-3 space-y-2">
-                      <div className="relative">
-                        <textarea
-                          value={story}
-                          onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value.slice(0, STORY_LIMIT) }))}
-                          placeholder="One line: what problem did this solve, and what did you ship?"
-                          rows={2}
-                          maxLength={STORY_LIMIT}
-                          disabled={!editable}
-                          aria-label={`Story for ${repo.name}`}
-                          className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
-                        />
-                        <span className="mono absolute bottom-2 right-2 text-[10px] text-muted">{story.length}/{STORY_LIMIT}</span>
-                      </div>
-                      <label className="block">
-                        <span className="mono block text-[10px] uppercase tracking-wider text-muted">Live demo URL (optional)</span>
-                        <input
-                          value={demoUrls[repo.fullName] ?? ""}
-                          onChange={(event) => setDemoUrls((current) => ({ ...current, [repo.fullName]: event.target.value }))}
-                          placeholder="https://your-demo.vercel.app"
-                          disabled={!editable}
-                          aria-label={`Live demo URL for ${repo.name}`}
-                          className="mt-1 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
-                        />
-                      </label>
-                      {editable && (
-                        <button onClick={() => suggest(repo)} disabled={suggesting === repo.fullName} className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline disabled:opacity-50">
-                          {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines
-                        </button>
-                      )}
-                      {suggestions[repo.fullName]?.map((line, index) => (
-                        <button
-                          key={index}
-                          onClick={() => setStories((current) => ({ ...current, [repo.fullName]: line.slice(0, STORY_LIMIT) }))}
-                          className="block w-full rounded-lg border border-line bg-ink px-3 py-2 text-left text-xs text-muted hover:border-accent"
-                        >
-                          {line}
-                        </button>
-                      ))}
+              {i === recommended.length && other.length > 0 && (
+                <div className="pt-8">
+                  <h3 className="text-[15px] font-semibold tracking-tight">Other repositories</h3>
+                  <p className="mt-1 text-[15px] text-muted">
+                    No description, topics or stars — likely learning exercises or clones. Pin them anyway if they are your best work.
+                  </p>
+                </div>
+              )}
+              <div className={isSelected ? "surface border-white/25 p-5" : "surface bg-white/[0.01] p-5"}>
+                <div className="flex items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => toggle(repo.fullName)}
+                    disabled={!editable}
+                    className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#2997ff]"
+                    aria-label={`Pin ${repo.name}`}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="mono truncate text-[16px] font-medium">
+                        {repo.fullName}
+                        {isPick && (
+                          <span className="mono ml-2 rounded-full border border-accent/35 px-2 py-0.5 text-[12px] text-accent">
+                            TOP PICK #{rank! + 1}
+                          </span>
+                        )}
+                      </h3>
+                      <span className="mono shrink-0 text-[13px] text-faint">
+                        ★ {repo.stars} · {repo.commits ?? 0} commits/yr · {repo.language ?? "mixed"}
+                      </span>
                     </div>
-                  )}
+                    <p className="mt-1 text-[15px] text-muted">{repo.description ?? "No description on GitHub."}</p>
+
+                    {isSelected && (
+                      <div className="mt-3 space-y-2">
+                        <div className="relative">
+                          <textarea
+                            value={story}
+                            onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value.slice(0, STORY_LIMIT) }))}
+                            placeholder="One line: what problem did this solve, and what did you ship?"
+                            rows={2}
+                            maxLength={STORY_LIMIT}
+                            disabled={!editable}
+                            aria-label={`Story for ${repo.name}`}
+                            className="field resize-none pr-14"
+                          />
+                          <span className="mono absolute bottom-2.5 right-2.5 text-[13px] text-faint">
+                            {story.length}/{STORY_LIMIT}
+                          </span>
+                        </div>
+                        <label className="block">
+                          <span className="label">Live demo URL (optional)</span>
+                          <input
+                            value={demoUrls[repo.fullName] ?? ""}
+                            onChange={(event) => setDemoUrls((current) => ({ ...current, [repo.fullName]: event.target.value }))}
+                            placeholder="https://your-demo.vercel.app"
+                            disabled={!editable}
+                            aria-label={`Live demo URL for ${repo.name}`}
+                            className="field mt-1.5"
+                          />
+                        </label>
+                        {editable && (
+                          <button
+                            onClick={() => suggest(repo)}
+                            disabled={suggesting === repo.fullName}
+                            className="inline-flex items-center gap-1.5 text-[15px] text-accent transition-opacity hover:opacity-80 disabled:opacity-50"
+                          >
+                            {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines
+                          </button>
+                        )}
+                        {suggestions[repo.fullName]?.map((line, index) => (
+                          <button
+                            key={index}
+                            onClick={() => setStories((current) => ({ ...current, [repo.fullName]: line.slice(0, STORY_LIMIT) }))}
+                            className="block w-full rounded-xl border border-white/[0.13] bg-white/[0.03] px-3 py-2 text-left text-[15px] text-muted transition-colors hover:border-white/20 hover:text-text"
+                          >
+                            {line}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
             </Fragment>
           );
         })}
       </div>
 
       {editable && (
-        <button
-          onClick={save}
-          disabled={saving || loading || selected.length === 0}
-          className="inline-flex items-center gap-2 rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-ink disabled:opacity-50"
-        >
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-          {saving ? "Saving…" : `Save proof profile${selected.length ? ` (${selected.length})` : ""}`}
-        </button>
+        <div className="sticky bottom-4 z-30">
+          <div className="slide-up flex items-center justify-between gap-3 rounded-full border border-white/[0.12] bg-black/80 px-4 py-2.5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
+            <span className="mono text-[14px] text-muted">{selected.length}/4 pinned</span>
+            <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary">
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              {saving ? "Saving…" : "Save profile"}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { Github } from "lucide-react";
+import { ArrowUpRight, Github } from "lucide-react";
 import { listProfiles } from "@/lib/store";
 import { DirectoryGrid } from "@/components/DirectoryGrid";
+import { Reveal } from "@/components/Reveal";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,22 +30,34 @@ export default async function Explore() {
   const entries = [...byName.values()].sort((a, b) => b.projectCount - a.projectCount || a.username.localeCompare(b.username));
 
   return (
-    <main className="relative min-h-screen">
-      <div className="grid-bg absolute inset-0 opacity-30" />
-      <div className="relative mx-auto max-w-5xl px-6 py-14">
-        <div className="mono text-xs text-accent">proofboard / directory</div>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">Explore builders</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted">
-          Proof profiles with live demos, real commits and merged PRs — not self-reported skill lists.
-        </p>
+    <>
+      <SiteHeader />
+      <main className="relative flex-1">
+        <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-[460px]" />
+        <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-16">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="eyebrow">Directory</p>
+            <h1 className="fade-up mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Explore builders</h1>
+            <p className="fade-up stagger-1 mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-muted">
+              Proof profiles with live demos, real commits and merged PRs — not self-reported skill lists.
+            </p>
+          </div>
 
-        <DirectoryGrid entries={entries} />
+          <DirectoryGrid entries={entries} />
 
-        <div className="mono mt-10 flex items-center justify-between gap-3 border-t border-line pt-6 text-[11px] text-muted">
-          <span className="inline-flex items-center gap-2"><Github size={13} /> Activity is pulled from public GitHub data.</span>
-          <Link href="/dashboard" className="hover:text-accent">Build yours →</Link>
+          <Reveal className="mt-16">
+            <div className="flex flex-col items-center justify-between gap-3 border-t border-white/[0.13] pt-6 text-[13px] text-faint sm:flex-row">
+              <span className="inline-flex items-center gap-2">
+                <Github size={13} /> Activity is pulled from public GitHub data.
+              </span>
+              <Link href="/dashboard" className="inline-flex items-center gap-1 text-muted transition-colors hover:text-text">
+                Build yours <ArrowUpRight size={12} />
+              </Link>
+            </div>
+          </Reveal>
         </div>
-      </div>
-    </main>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Link2, Share2 } from "lucide-react";
 
-export function CopyLinkButton({ path }: { path: string }) {
+export function CopyLinkButton({ path, label = "Copy profile link" }: { path: string; label?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const [url, setUrl] = useState("");
 
@@ -53,21 +53,18 @@ export function CopyLinkButton({ path }: { path: string }) {
   }
 
   return (
-    <div className="flex flex-col items-end gap-1.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          onClick={copy}
-          className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-4 py-2 text-sm font-medium hover:border-accent hover:text-accent"
-        >
-          {state === "copied" ? <Check size={16} /> : <Link2 size={16} />}
-          {state === "copied" ? "Link copied" : state === "failed" ? "Select the link below" : "Copy profile link"}
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button onClick={copy} className="btn btn-primary">
+          {state === "copied" ? <Check size={15} /> : <Link2 size={15} />}
+          {state === "copied" ? "Link copied" : state === "failed" ? "Select the link below" : label}
         </button>
         <button
           onClick={share}
           aria-label="Share profile link"
-          className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-3 py-2 text-sm text-muted hover:border-accent hover:text-accent"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.14] bg-white/[0.13] text-muted transition-colors hover:border-white/25 hover:text-text"
         >
-          <Share2 size={16} /> <span className="hidden sm:inline">Share</span>
+          <Share2 size={15} />
         </button>
       </div>
       {state === "failed" && url && (
@@ -76,11 +73,11 @@ export function CopyLinkButton({ path }: { path: string }) {
           value={url}
           onFocus={(event) => event.currentTarget.select()}
           aria-label="Profile link"
-          className="mono w-full max-w-[280px] rounded-md border border-accent/40 bg-ink px-2 py-1 text-[11px] text-accent outline-none"
+          className="field mono w-full max-w-[280px] text-[13px]"
         />
       )}
       <span aria-live="polite" className="sr-only">
-        {state === "copied" ? "Profile link copied to clipboard" : state === "failed" ? "Copy failed. The link is shown below for manual copying." : ""}
+        {state === "copied" ? "Link copied to clipboard" : state === "failed" ? "Copy failed. The link is shown below for manual copying." : ""}
       </span>
     </div>
   );

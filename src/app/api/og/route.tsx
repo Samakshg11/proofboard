@@ -16,23 +16,26 @@ export function GET(request: Request) {
           width: "100%",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "#0a0a0a",
-          color: "#f5f5f5",
+          background: "#000000",
+          color: "#f5f5f7",
           padding: 64,
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ ...box, alignItems: "center", gap: 16 }}>
-          <div style={{ ...box, color: "#a3e635", fontSize: 34, fontWeight: 700 }}>proofboard</div>
-          <div style={{ ...box, color: "#737373", fontSize: 22 }}>proof, not claims</div>
+        <div style={{ ...box, alignItems: "center", gap: 14 }}>
+          <div style={{ ...box, width: 18, height: 18, background: "#ffffff", transform: "rotate(45deg)", borderRadius: 3 }} />
+          <div style={{ ...box, color: "#f5f5f7", fontSize: 30, fontWeight: 600, letterSpacing: -0.5 }}>ProofBoard</div>
+          <div style={{ ...box, color: "#6e6e73", fontSize: 22 }}>proof, not claims</div>
         </div>
-        <div style={{ ...box, flexDirection: "column", gap: 12 }}>
-          <div style={{ ...box, fontSize: 76, fontWeight: 700, letterSpacing: -2 }}>@{username}</div>
-          <div style={{ ...box, fontSize: 30, color: "#a3a3a3" }}>Live apps. Real commits. Merged PRs.</div>
+
+        <div style={{ ...box, flexDirection: "column", gap: 14 }}>
+          <div style={{ ...box, fontSize: 76, fontWeight: 600, letterSpacing: -2 }}>@{username}</div>
+          <div style={{ ...box, fontSize: 30, color: "#a1a1a6" }}>Live apps. Real commits. Merged PRs.</div>
         </div>
+
         <div style={{ ...box, gap: 10 }}>
-          {[0.2, 0.5, 0.9, 0.4, 0.7, 1, 0.3].map((opacity, i) => (
-            <div key={i} style={{ ...box, width: 70, height: 70, borderRadius: 10, background: `rgba(163,230,53,${opacity})` }} />
+          {[0.18, 0.42, 0.75, 0.34, 0.6, 1, 0.26].map((opacity, i) => (
+            <div key={i} style={{ ...box, width: 70, height: 70, borderRadius: 12, background: `rgba(41,151,255,${opacity})` }} />
           ))}
         </div>
       </div>

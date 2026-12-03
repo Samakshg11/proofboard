@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Github, MapPin, ExternalLink, ArrowUpRight } from "lucide-react";
+import { Github, MapPin, ExternalLink } from "lucide-react";
 import { findReadmeDemoLink } from "@/lib/demo-link";
 import { fetchGitHubProfile, type GitHubProfileData } from "@/lib/github";
 import { getSavedProfile, recordView } from "@/lib/store";
 import { ProjectCard } from "@/components/ProjectCard";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
+import { CountUp } from "@/components/CountUp";
+import { Reveal } from "@/components/Reveal";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { computeStats, selectRepos, toProject } from "@/lib/transform";
 
 type Props = { params: Promise<{ username: string }> };
@@ -38,21 +42,28 @@ export default async function ProfilePage({ params }: Props) {
   if (!github) {
     const rateLimited = /rate limit|403|429/i.test(loadError ?? "");
     return (
-      <main className="relative min-h-screen">
-        <div className="grid-bg absolute inset-0 opacity-30" />
-        <div className="relative mx-auto max-w-3xl px-6 py-24 text-center">
-          <h1 className="text-3xl font-semibold">We couldn&apos;t load @{username}</h1>
-          <p className="mt-3 text-sm text-muted">
-            {rateLimited
-              ? "GitHub is rate-limiting requests right now. Please try this link again in a few minutes."
-              : "That GitHub account may not exist or may be private right now. Double-check the username and try again."}
-          </p>
-          <div className="mt-6 flex justify-center gap-3">
-            <a href={`/profile/${username}`} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink">Try again</a>
-            <a href="/profile/samakshg11" className="rounded-lg border border-line px-4 py-2 text-sm hover:border-accent">See a live example</a>
+      <>
+        <SiteHeader />
+        <main className="relative flex-1">
+          <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-[420px]" />
+          <div className="relative mx-auto max-w-2xl px-6 py-28 text-center">
+            <p className="eyebrow">Unavailable</p>
+            <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
+              We couldn&apos;t load <span className="mono text-muted">@{username}</span>
+            </h1>
+            <p className="mx-auto mt-4 max-w-md text-[14px] leading-relaxed text-muted">
+              {rateLimited
+                ? "GitHub is rate-limiting requests right now. Please try this link again in a few minutes."
+                : "That GitHub account may not exist or may be private right now. Double-check the username and try again."}
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-2">
+              <a href={`/profile/${username}`} className="btn btn-primary">Try again</a>
+              <a href="/profile/samakshg11" className="btn btn-ghost">See a live example</a>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+        <SiteFooter />
+      </>
     );
   }
 
@@ -74,77 +85,112 @@ export default async function ProfilePage({ params }: Props) {
 
   await recordView(github.login, null).catch(() => null);
 
+  const statItems: [string, number | string][] = [
+    ["active days", stats.activeDays],
+    ["merged PRs", stats.mergedPrs],
+    ["live demos", stats.liveDemos],
+    ["repos", stats.repos],
+  ];
+
   return (
-    <main className="relative min-h-screen">
-      <div className="grid-bg absolute inset-0 opacity-30" />
+    <>
+      <SiteHeader username={github.login} />
+      <main className="relative flex-1">
+        <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-[480px]" />
 
-      <div className="relative mx-auto max-w-5xl px-6 py-12">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="flex items-center gap-5">
-            <Image src={github.avatarUrl} alt={github.name} width={80} height={80} className="rounded-2xl border border-line" />
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight">{github.name}</h1>
-              <p className="mono mt-1 text-xs text-accent">@{github.login}</p>
-              {github.bio && <p className="mt-2 max-w-xl text-sm text-muted">{github.bio}</p>}
-              {github.location && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><MapPin size={12} /> {github.location}</p>}
+        <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-14">
+          <div className="flex flex-wrap items-start justify-between gap-6">
+            <div className="flex items-center gap-5">
+              <span className="gradient-ring inline-flex rounded-[24px] p-[1.5px] shadow-[0_18px_40px_-24px_rgba(41,151,255,0.6)]">
+                <Image
+                  src={github.avatarUrl}
+                  alt={github.name}
+                  width={84}
+                  height={84}
+                  className="h-[84px] w-[84px] rounded-[22px] border border-black/40 object-cover"
+                />
+              </span>
+              <div>
+                <p className="eyebrow">Proof of work</p>
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{github.name}</h1>
+                <p className="mono mt-1.5 text-[14px] text-accent">@{github.login}</p>
+              </div>
             </div>
+            <CopyLinkButton path={`/profile/${github.login}`} />
           </div>
-          <CopyLinkButton path={`/profile/${github.login}`} />
-        </div>
 
-        <div className="mt-10 grid gap-3 sm:grid-cols-4">
-          {[
-            ["active days", stats.activeDays],
-            ["merged PRs", stats.mergedPrs],
-            ["live demos", stats.liveDemos],
-            ["repos", stats.repos],
-          ].map(([label, value]) => (
-            <div key={String(label)} className="rounded-xl border border-line bg-panel p-4">
-              <div className="mono text-2xl font-semibold">{value}</div>
-              <div className="mono mt-1 text-[10px] uppercase tracking-wider text-muted">{label}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mono mt-3 flex items-center gap-2 text-[11px] text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-          {github.source === "live" ? "Activity pulled from GitHub" : "Offline snapshot"} · {new Date(github.fetchedAt).toLocaleString()}
-        </div>
-
-        <section className="mt-14">
-          <div className="flex items-end justify-between">
-            <div>
-              <h2 className="text-xl font-semibold tracking-tight">Shipped work</h2>
-              <p className="mt-1 text-sm text-muted">Curated projects with live demos, not just repositories.</p>
-            </div>
-            <a href={`https://github.com/${github.login}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-muted hover:text-accent">
-              <Github size={13} /> GitHub <ExternalLink size={11} />
-            </a>
-          </div>
-          {projects.length ? (
-            <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              {projects.map((project) => <ProjectCard key={project.repoUrl} project={project} />)}
-            </div>
-          ) : (
-            <p className="mono mt-6 rounded-xl border border-dashed border-line p-6 text-center text-xs text-muted">
-              No public projects to show yet. Forks are excluded — add a public repo or pin one from the editor.
+          {github.bio && <p className="mt-6 max-w-2xl text-[14px] leading-relaxed text-muted">{github.bio}</p>}
+          {github.location && (
+            <p className="mt-2 flex items-center gap-1.5 text-[14px] text-faint">
+              <MapPin size={12} /> {github.location}
             </p>
           )}
-        </section>
 
-        <section className="mt-14 rounded-2xl border border-line bg-panel p-6">
-          <h2 className="text-lg font-semibold">Consistency</h2>
-          <p className="mt-1 text-sm text-muted">
-            GitHub contributions, last 12 months — commits, pull requests and reviews. Hover a day for the exact count.
-          </p>
-          <div className="mt-5"><ActivityHeatmap days={github.heatmap} counts={github.heatmapCounts} /></div>
-        </section>
+          <Reveal className="mt-9">
+            <div className="surface grid grid-cols-2 divide-white/[0.07] sm:grid-cols-4 sm:divide-x">
+              {statItems.map(([label, value]) => (
+                <div key={label} className="px-5 py-4">
+                  <div className="mono text-2xl font-semibold tabular-nums">
+                    <CountUp value={value} />
+                  </div>
+                  <div className="label mt-1.5">{label}</div>
+                </div>
+              ))}
+            </div>
+          </Reveal>
 
-        <footer className="mono mt-12 flex items-center justify-between border-t border-line pt-6 text-[11px] text-muted">
-          <span>ProofBoard · proof, not claims</span>
-          <a href="/dashboard" className="inline-flex items-center gap-1 hover:text-accent">Build your own <ArrowUpRight size={11} /></a>
-        </footer>
-      </div>
-    </main>
+          <div className="mono mt-4 flex flex-wrap items-center gap-2 text-[13px] text-faint">
+            <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
+            {github.source === "live" ? "Activity pulled from GitHub" : "Offline snapshot"}
+            <span className="text-white/15">·</span>
+            {new Date(github.fetchedAt).toLocaleString()}
+          </div>
+
+          <section className="mt-16">
+            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.13] pb-4">
+              <div>
+                <h2 className="text-[17px] font-semibold tracking-tight">Shipped work</h2>
+                <p className="mt-1 text-[15px] text-muted">Curated projects with live demos, not just repositories.</p>
+              </div>
+              <a
+                href={`https://github.com/${github.login}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-[14px] text-muted transition-colors hover:text-text"
+              >
+                <Github size={13} /> GitHub <ExternalLink size={11} />
+              </a>
+            </div>
+            {projects.length ? (
+              <div className="mt-6 grid gap-5 md:grid-cols-2 xl:gap-6">
+                {projects.map((project, index) => (
+                  <Reveal key={project.repoUrl} delay={Math.min(index, 4) * 80} className="h-full">
+                    <ProjectCard project={project} />
+                  </Reveal>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-6 rounded-[20px] border border-dashed border-white/[0.15] p-8 text-center text-[14px] text-faint">
+                No public projects to show yet. Forks are excluded — add a public repo or pin one from the editor.
+              </p>
+            )}
+          </section>
+
+          <Reveal className="mt-14">
+          <section className="surface p-6">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <h2 className="text-[17px] font-semibold tracking-tight">Consistency</h2>
+              <span className="label">Last 12 months</span>
+            </div>
+            <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-muted">
+              Commits, pull requests and reviews. Hover a day for the exact count.
+            </p>
+            <div className="mt-6"><ActivityHeatmap days={github.heatmap} counts={github.heatmapCounts} /></div>
+          </section>
+          </Reveal>
+        </div>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

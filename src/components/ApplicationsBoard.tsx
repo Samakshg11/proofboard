@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 
 type Application = {
@@ -16,6 +15,15 @@ type Application = {
 };
 
 const STATUSES = ["applied", "teardown sent", "reply", "interview", "offer", "rejected"];
+
+const STATUS_STYLE: Record<string, string> = {
+  applied: "text-muted",
+  "teardown sent": "text-accent",
+  reply: "text-sky-300",
+  interview: "text-amber-300",
+  offer: "text-emerald-300",
+  rejected: "text-faint",
+};
 
 export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
   const [applications, setApplications] = useState<Application[]>([]);
@@ -112,63 +120,101 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
   if (!canEdit) return null;
 
   return (
-    <section className="space-y-5">
-      <div>
-        <h2 className="text-xl font-semibold tracking-tight">Applications</h2>
-        <p className="mt-1 text-sm text-muted">Track proof-first outreach, not just applications.</p>
+    <section>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-[18px] font-semibold tracking-tight">Applications</h2>
+          <p className="mt-1 text-[16px] text-muted">Track proof-first outreach, not just applications.</p>
+        </div>
+        <span className="label">Pipeline</span>
       </div>
 
-      <form onSubmit={add} className="flex flex-wrap gap-3 rounded-2xl border border-line bg-panel p-5">
-        <label className="min-w-[160px] flex-1">
+      <form onSubmit={add} className="surface mt-5 flex flex-wrap items-center gap-2 p-3">
+        <label className="min-w-[140px] flex-1">
           <span className="sr-only">Company</span>
-          <input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Company" aria-label="Company" className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent" />
+          <input
+            value={company}
+            onChange={(event) => setCompany(event.target.value)}
+            placeholder="Company"
+            aria-label="Company"
+            className="field"
+          />
         </label>
-        <label className="min-w-[160px] flex-1">
+        <label className="min-w-[140px] flex-1">
           <span className="sr-only">Role</span>
-          <input value={role} onChange={(event) => setRole(event.target.value)} placeholder="Role" aria-label="Role" className="w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent" />
+          <input
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+            placeholder="Role"
+            aria-label="Role"
+            className="field"
+          />
         </label>
-        <button disabled={adding} className="inline-flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50">
+        <button disabled={adding} className="btn btn-primary">
           {adding ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Add
         </button>
       </form>
 
-      <p aria-live="polite" className="mono min-h-4 text-xs text-muted">{message}</p>
+      <p aria-live="polite" className="mono mt-3 min-h-4 text-[14px] text-faint">{message}</p>
       {loading && <Loader2 size={16} className="animate-spin text-accent" />}
 
-      <div className="space-y-2">
-        {applications.map((application) => (
-          <div key={application.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-4">
-            <div className="min-w-[140px] flex-1">
-              <div className="font-medium">{application.company}</div>
-              <div className="text-xs text-muted">{application.role}</div>
-            </div>
-            {followUps.includes(application.id) && <span className="mono rounded-full border border-amber-400/40 px-2 py-1 text-[10px] text-amber-300">follow up</span>}
-            <label>
-              <span className="sr-only">Status for {application.company}</span>
-              <select
-                value={application.status}
-                onChange={(event) => changeStatus(application.id, event.target.value)}
-                className="rounded-lg border border-line bg-ink px-2 py-1.5 text-xs"
+      <div className="mt-2">
+        {applications.length > 0 && (
+          <div className="surface overflow-hidden">
+            {applications.map((application) => (
+              <div
+                key={application.id}
+                className="flex flex-wrap items-center gap-3 border-b border-white/[0.15] px-4 py-3 last:border-b-0"
               >
-                {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
-              </select>
-            </label>
-            {application.url && <a href={application.url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">open</a>}
-            <button
-              onClick={() => remove(application.id)}
-              onBlur={() => setConfirmId(null)}
-              aria-label={confirmId === application.id ? `Confirm delete ${application.company}` : `Delete ${application.company}`}
-              className={`text-xs ${confirmId === application.id ? "text-red-400" : "text-muted hover:text-red-400"}`}
-            >
-              {confirmId === application.id ? "Confirm delete" : <Trash2 size={15} />}
-            </button>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/[0.15] bg-white/[0.13] text-[14px] font-semibold text-text/85">
+                  {application.company.slice(0, 1).toUpperCase()}
+                </span>
+                <div className="min-w-[140px] flex-1">
+                  <div className="text-[16px] font-medium">{application.company}</div>
+                  <div className="text-[15px] text-muted">{application.role}</div>
+                </div>
+                {followUps.includes(application.id) && (
+                  <span className="mono rounded-full border border-amber-400/30 px-2 py-0.5 text-[13px] text-amber-300">
+                    follow up
+                  </span>
+                )}
+                <label>
+                  <span className="sr-only">Status for {application.company}</span>
+                  <select
+                    value={application.status}
+                    onChange={(event) => changeStatus(application.id, event.target.value)}
+                    className={`rounded-full border border-white/[0.15] bg-white/[0.07] px-2.5 py-1 text-[14px] outline-none transition-colors hover:border-white/20 ${STATUS_STYLE[application.status] ?? "text-muted"}`}
+                  >
+                    {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
+                  </select>
+                </label>
+                {application.url && (
+                  <a href={application.url} target="_blank" rel="noreferrer" className="text-[14px] text-accent hover:underline">
+                    open
+                  </a>
+                )}
+                <button
+                  onClick={() => remove(application.id)}
+                  onBlur={() => setConfirmId(null)}
+                  aria-label={confirmId === application.id ? `Confirm delete ${application.company}` : `Delete ${application.company}`}
+                  className={`text-[14px] transition-colors ${confirmId === application.id ? "text-red-400" : "text-faint hover:text-red-400"}`}
+                >
+                  {confirmId === application.id ? "Confirm delete" : <Trash2 size={14} />}
+                </button>
+              </div>
+            ))}
           </div>
-        ))}
-        {!loading && !applications.length && <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No applications yet. Add your first outreach above.</p>}
+        )}
+        {!loading && !applications.length && (
+          <p className="rounded-[20px] border border-dashed border-white/[0.15] p-8 text-center text-[16px] text-faint">
+            No applications yet. Add your first outreach above.
+          </p>
+        )}
       </div>
 
-      <p className="text-xs text-muted">Tip: pair every application with a product teardown, then move it to <span className="text-accent">teardown sent</span>.</p>
-      <Link href="/api/logout" className="text-xs text-muted hover:text-accent">Sign out</Link>
+      <p className="mt-4 text-[15px] text-faint">
+        Tip: pair every application with a product teardown, then move it to <span className="text-accent">teardown sent</span>.
+      </p>
     </section>
   );
 }

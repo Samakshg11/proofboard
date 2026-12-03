@@ -1,7 +1,8 @@
+import type { CSSProperties } from "react";
 import { dateForIndex, isFutureDay } from "@/lib/activity";
 import { cn } from "@/lib/utils";
 
-const levels = ["bg-panel-2", "bg-accent/20", "bg-accent/40", "bg-accent/70", "bg-accent"];
+const levels = ["bg-white/[0.045]", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"];
 const words = ["No activity", "1–2 contributions", "3–5 contributions", "6–8 contributions", "9+ contributions"];
 
 export function ActivityHeatmap({
@@ -20,7 +21,7 @@ export function ActivityHeatmap({
 
   if (!days.length || days.every((day) => day === 0)) {
     return (
-      <div className="mono rounded-xl border border-dashed border-line p-4 text-xs text-muted">
+      <div className="mono rounded-xl border border-dashed border-white/[0.15] p-4 text-[13px] text-faint">
         No public activity in the last 12 months.
       </div>
     );
@@ -39,11 +40,11 @@ export function ActivityHeatmap({
       <div className="flex gap-1">
         <span className="w-6 shrink-0" />
         {monthLabels.map((month, index) => (
-          <span key={index} className="mono w-3 shrink-0 text-[8px] text-muted">{month}</span>
+          <span key={index} className="mono w-3 shrink-0 text-[8px] text-faint">{month}</span>
         ))}
       </div>
       <div className="mt-1 flex gap-1">
-        <div className="grid shrink-0 grid-rows-7 gap-1 text-[8px] leading-3 text-muted">
+        <div className="grid shrink-0 grid-rows-7 gap-1 text-[8px] leading-3 text-faint">
           <span className="h-3" />
           <span className="h-3">Mon</span>
           <span className="h-3" />
@@ -68,23 +69,24 @@ export function ActivityHeatmap({
                 key={index}
                 title={`${date}: ${detail}`}
                 aria-label={`${date}: ${detail}`}
-                className={cn("h-3 w-3 rounded-[3px]", future ? "bg-transparent" : levels[bucket])}
+                style={{ "--i": Math.min(index, 80) } as CSSProperties}
+                className={cn(
+                  "h-3 w-3 rounded-[3px] transition-[box-shadow,transform] duration-150",
+                  future ? "bg-transparent" : [levels[bucket], "heat-cell"],
+                )}
               />
             );
           })}
         </div>
       </div>
-      <div className="mono mt-3 flex items-center gap-2 text-[10px] text-muted">
+      <div className="mono mt-3 flex items-center gap-2 text-[12px] text-faint">
         <span>Less</span>
-        {levels.map((level, index) => <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", level)} title={words[index]} />)}
+        {levels.map((level, index) => (
+          <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", level)} title={words[index]} />
+        ))}
         <span>More</span>
-        {typeof total === "number" && (
-          <span className="ml-auto text-accent">{total} contributions</span>
-        )}
+        {typeof total === "number" && <span className="ml-auto text-muted">{total} contributions</span>}
       </div>
-      {exactCounts && (
-        <p className="mono mt-2 text-[10px] text-muted">Hover a day for its exact count.</p>
-      )}
     </div>
   );
 }
