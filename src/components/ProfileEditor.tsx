@@ -15,6 +15,7 @@ type ApiResponse = {
   mergedPrs: number;
   pinned: PinnedProject[];
   selections?: { username: string; generated_at: string; selected: RepoScore[]; rejected: { repo: string; reason: string }[]; warnings: string[] };
+  llmRefined?: boolean;
 };
 
 const STORY_LIMIT = 280;
@@ -24,6 +25,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [stories, setStories] = useState<Record<string, string>>({});
+  const [demoUrls, setDemoUrls] = useState<Record<string, string>>({});
   const [suggestions, setSuggestions] = useState<Record<string, string[]>>({});
   const [selections, setSelections] = useState<RepoScore[]>([]);
   const [status, setStatus] = useState("");
@@ -38,6 +40,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const editable = canEdit && isOwnProfile;
   const { recommended, other } = partitionRepos(repos);
   const ordered = [...recommended, ...other];
+  // Badges must follow the scored shortlist, not the separate display sort.
+  const scoreRank = new Map(selections.map((selection, index) => [selection.repo.toLowerCase(), index]));
 
   async function load() {
     requestRef.current?.abort();
@@ -56,8 +60,9 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       setSelections(data.selections?.selected ?? []);
       setSelected(data.pinned.map((item) => item.fullName));
       setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
+      setDemoUrls(Object.fromEntries(data.pinned.filter((item) => item.demoUrl).map((item) => [item.fullName, item.demoUrl as string])));
       setStatus(data.repos.length
-        ? `Loaded ${data.repos.length} repositories — best shipped work ranked by quality, then filtered for real projects.`
+        ? `Loaded ${data.repos.length} repositories — best shipped work ranked by quality, then filtered for real projects.${data.llmRefined ? " Shortlist refined by AI." : ""}`
         : "No public repos found. Add a public project on GitHub, then press “Load repos” again.");
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -137,7 +142,11 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username,
-          pinned: selected.map((fullName) => ({ fullName, story: (stories[fullName] ?? "").slice(0, STORY_LIMIT) })),
+          pinned: selected.map((fullName) => ({
+            fullName,
+            story: (stories[fullName] ?? "").slice(0, STORY_LIMIT),
+            demoUrl: demoUrls[fullName]?.trim() || null,
+          })),
         }),
       });
       const data = (await response.json()) as { ok?: boolean; error?: string };
@@ -268,7 +277,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         {ordered.map((repo, i) => {
           const isSelected = selected.includes(repo.fullName);
           const story = stories[repo.fullName] ?? "";
-          const isPick = i < recommended.length;
+          const rank = scoreRank.get(repo.fullName.toLowerCase());
+          const isPick = rank !== undefined && rank < 4;
           return (
             <Fragment key={repo.fullName}>
             {i === recommended.length && other.length > 0 && (
@@ -291,7 +301,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="mono text-sm font-medium">
                       {repo.fullName}
-                      {isPick && <span className="mono ml-2 rounded border border-accent/40 px-1.5 py-0.5 text-[9px] text-accent">TOP PICK #{i + 1}</span>}
+                      {isPick && <span className="mono ml-2 rounded border border-accent/40 px-1.5 py-0.5 text-[9px] text-accent">TOP PICK #{rank! + 1}</span>}
                     </h3>
                     <span className="mono text-[10px] text-muted">
                       ★ {repo.stars} · {repo.commits ?? 0} commits/yr · {repo.language ?? "mixed"}
@@ -314,6 +324,17 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                         />
                         <span className="mono absolute bottom-2 right-2 text-[10px] text-muted">{story.length}/{STORY_LIMIT}</span>
                       </div>
+                      <label className="block">
+                        <span className="mono block text-[10px] uppercase tracking-wider text-muted">Live demo URL (optional)</span>
+                        <input
+                          value={demoUrls[repo.fullName] ?? ""}
+                          onChange={(event) => setDemoUrls((current) => ({ ...current, [repo.fullName]: event.target.value }))}
+                          placeholder="https://your-demo.vercel.app"
+                          disabled={!editable}
+                          aria-label={`Live demo URL for ${repo.name}`}
+                          className="mt-1 w-full rounded-lg border border-line bg-ink px-3 py-2 text-sm outline-none focus:border-accent disabled:opacity-60"
+                        />
+                      </label>
                       {editable && (
                         <button onClick={() => suggest(repo)} disabled={suggesting === repo.fullName} className="inline-flex items-center gap-1.5 text-xs text-accent hover:underline disabled:opacity-50">
                           {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines

@@ -1,3 +1,5 @@
+import { HEATMAP_DAYS } from "@/lib/activity";
+
 export type Project = {
   title: string;
   story: string;
@@ -31,7 +33,7 @@ export const mockProfile: Profile = {
   stats: { commits: 312, prs: 1, liveApps: 4, streak: 46 },
   lastSynced: "example data",
   projects: [],
-  heatmap: Array.from({ length: 7 * 34 }, () => 0),
+  heatmap: Array.from({ length: HEATMAP_DAYS }, () => 0),
 };
 
 export const accents: Project["accent"][] = ["lime", "sky", "amber", "violet"];

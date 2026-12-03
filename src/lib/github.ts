@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
+import { dailyCounts, gridStart, toGrid } from "@/lib/activity";
 import { sortReposByQuality } from "@/lib/transform";
 
 export type GitHubRepo = {
@@ -25,8 +26,11 @@ export type GitHubProfileData = {
   bio: string | null;
   location: string | null;
   repos: GitHubRepo[];
+  publicRepoCount?: number;
   mergedPrs: number;
   heatmap: number[];
+  // Exact daily counts behind the bucketed `heatmap`, for precise tooltips.
+  heatmapCounts?: number[];
   fetchedAt: string;
   source: "live" | "snapshot";
 };
@@ -38,7 +42,41 @@ function getClient() {
 async function loadSnapshot(username: string): Promise<GitHubProfileData | null> {
   try {
     const file = path.join(process.cwd(), "data", "snapshots", `${username.toLowerCase()}.json`);
-    return JSON.parse(await readFile(file, "utf8")) as GitHubProfileData;
+    const raw = JSON.parse(await readFile(file, "utf8")) as Partial<GitHubProfileData>;
+    if (!raw.login || !Array.isArray(raw.repos)) return null;
+
+    // Older snapshots predate `commits`/`heatmapCounts`. Normalise them so the
+    // scoring and the exact-count tooltips never see `undefined` where a
+    // number is expected.
+    const repos = (raw.repos as Partial<GitHubRepo>[]).map((repo) => ({
+      fullName: repo.fullName ?? "",
+      name: repo.name ?? repo.fullName ?? "",
+      description: repo.description ?? null,
+      htmlUrl: repo.htmlUrl ?? `https://github.com/${repo.fullName ?? ""}`,
+      homepage: repo.homepage ?? null,
+      language: repo.language ?? null,
+      topics: Array.isArray(repo.topics) ? repo.topics : [],
+      stars: typeof repo.stars === "number" ? repo.stars : 0,
+      commits: typeof repo.commits === "number" ? repo.commits : 0,
+      pushedAt: repo.pushedAt ?? null,
+      fork: Boolean(repo.fork),
+      archived: Boolean(repo.archived),
+    }));
+
+    return {
+      login: raw.login,
+      name: raw.name ?? raw.login,
+      avatarUrl: raw.avatarUrl ?? "",
+      bio: raw.bio ?? null,
+      location: raw.location ?? null,
+      repos,
+      publicRepoCount: typeof raw.publicRepoCount === "number" ? raw.publicRepoCount : repos.length,
+      mergedPrs: typeof raw.mergedPrs === "number" ? raw.mergedPrs : 0,
+      heatmap: Array.isArray(raw.heatmap) ? raw.heatmap : [],
+      heatmapCounts: Array.isArray(raw.heatmapCounts) ? raw.heatmapCounts : undefined,
+      fetchedAt: raw.fetchedAt ?? new Date(0).toISOString(),
+      source: "snapshot",
+    };
   } catch {
     return null;
   }
@@ -111,7 +149,7 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
     mergedPrs = 0;
   }
 
-  const { heatmap, commits } = await buildActivity(octokit, username);
+  const { heatmap, counts, commits } = await buildActivity(octokit, username);
   for (const repo of repos) {
     repo.commits = commits[repo.fullName.toLowerCase()] ?? 0;
   }
@@ -124,8 +162,10 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
     bio: user.bio,
     location: user.location,
     repos,
+    publicRepoCount: user.public_repos,
     mergedPrs,
     heatmap,
+    heatmapCounts: counts,
     fetchedAt: new Date().toISOString(),
     source: "live",
   };
@@ -168,19 +208,7 @@ const CONTRIBUTIONS_QUERY = `
   }
 `;
 
-function toGrid(counts: Map<string, number>): number[] {
-  const total = 7 * 34;
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-
-  return Array.from({ length: total }, (_, i) => {
-    const date = new Date(today.getTime() - (total - 1 - i) * 86_400_000);
-    const count = counts.get(date.toISOString().slice(0, 10)) ?? 0;
-    return count === 0 ? 0 : count > 8 ? 4 : count > 5 ? 3 : count > 2 ? 2 : 1;
-  });
-}
-
-type Activity = { heatmap: number[]; commits: Record<string, number> };
+type Activity = { heatmap: number[]; counts: number[]; commits: Record<string, number> };
 
 async function buildActivity(
   octokit: Octokit,
@@ -191,7 +219,7 @@ async function buildActivity(
     try {
       const data = await octokit.graphql<ContributionsResponse>(CONTRIBUTIONS_QUERY, {
         login: username,
-        from: new Date(Date.now() - 34 * 7 * 86_400_000).toISOString(),
+        from: gridStart().toISOString(),
         fromYear: new Date(Date.now() - 365 * 86_400_000).toISOString(),
         to: new Date().toISOString(),
       });
@@ -205,7 +233,8 @@ async function buildActivity(
       for (const entry of data.user?.yearContributions.commitContributionsByRepository ?? []) {
         commits[entry.repository.nameWithOwner.toLowerCase()] = entry.contributions.totalCount;
       }
-      return { heatmap: toGrid(counts), commits };
+      const daily = dailyCounts(counts);
+      return { heatmap: toGrid(daily), counts: daily, commits };
     } catch (error) {
       if (process.env.NODE_ENV !== "production") console.warn("[github] GraphQL failed, using events:", error instanceof Error ? error.message.slice(0, 300) : error);
       // Fall through to public events.
@@ -238,5 +267,6 @@ async function buildActivity(
     // Empty activity is acceptable — GitHub events are best-effort.
   }
 
-  return { heatmap: toGrid(counts), commits };
+  const daily = dailyCounts(counts);
+  return { heatmap: toGrid(daily), counts: daily, commits };
 }

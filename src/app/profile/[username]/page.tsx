@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Github, MapPin, ExternalLink, ArrowUpRight } from "lucide-react";
+import { findReadmeDemoLink } from "@/lib/demo-link";
 import { fetchGitHubProfile, type GitHubProfileData } from "@/lib/github";
 import { getSavedProfile, recordView } from "@/lib/store";
 import { ProjectCard } from "@/components/ProjectCard";
@@ -57,8 +58,18 @@ export default async function ProfilePage({ params }: Props) {
 
   const saved = await getSavedProfile(username).catch(() => null);
   const storyByRepo = new Map(saved?.pinned.map((item) => [item.fullName, item.story]) ?? []);
+  const demoByRepo = new Map(
+    (saved?.pinned ?? []).filter((item) => item.demoUrl).map((item) => [item.fullName.toLowerCase(), item.demoUrl as string]),
+  );
   const chosenRepos = selectRepos(github.repos, saved?.pinned ?? []);
-  const projects = chosenRepos.map((repo, index) => toProject(repo, storyByRepo.get(repo.fullName), index));
+  const projects = await Promise.all(chosenRepos.map(async (repo, index) => {
+    // Priority: link chosen in the editor, then GitHub's homepage, then a
+    // live link advertised in the README. A failed lookup never blocks SSR.
+    const demoUrl = demoByRepo.get(repo.fullName.toLowerCase())
+      || repo.homepage
+      || await findReadmeDemoLink(repo.fullName).catch(() => null);
+    return toProject(repo, storyByRepo.get(repo.fullName), index, demoUrl);
+  }));
   const stats = computeStats(github, projects);
 
   await recordView(github.login, null).catch(() => null);
@@ -123,8 +134,10 @@ export default async function ProfilePage({ params }: Props) {
 
         <section className="mt-14 rounded-2xl border border-line bg-panel p-6">
           <h2 className="text-lg font-semibold">Consistency</h2>
-          <p className="mt-1 text-sm text-muted">Public push events, last 34 weeks.</p>
-          <div className="mt-5"><ActivityHeatmap days={github.heatmap} /></div>
+          <p className="mt-1 text-sm text-muted">
+            GitHub contributions, last 12 months — commits, pull requests and reviews. Hover a day for the exact count.
+          </p>
+          <div className="mt-5"><ActivityHeatmap days={github.heatmap} counts={github.heatmapCounts} /></div>
         </section>
 
         <footer className="mono mt-12 flex items-center justify-between border-t border-line pt-6 text-[11px] text-muted">

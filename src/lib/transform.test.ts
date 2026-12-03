@@ -130,10 +130,32 @@ describe("finalScore", () => {
     expect(finalScore(repo("a"), undefined)).toBeLessThanOrEqual(10);
   });
 
-  it("lets the LLM average shift the final score when available", () => {
-    const llm = { problem_clarity: 8, design_quality: 7, complexity_handled: 6, code_readability: 7, one_line_summary: "Shipped it." };
-    expect(finalScore(repo("a"), llm)).not.toBe(finalScore(repo("a"), undefined));
-    expect(finalScore(repo("a"), { ...llm, problem_clarity: 2 })).not.toBe(finalScore(repo("a"), llm));
+  it("uses the full heuristic when there is no LLM data", () => {
+    const b = scoreRepo(repo("a")).breakdown;
+    const heuristic = (
+      0.35 * (b.engineering_depth / 35) +
+      0.25 * (b.code_substance / 25) +
+      0.15 * (b.testing / 15) +
+      0.1 * (b.docs / 10) +
+      0.1 * (b.shipping / 10) +
+      0.05 * (b.ownership / 5)
+    ) * 10;
+    expect(finalScore(repo("a"))).toBeCloseTo(heuristic, 5);
+  });
+
+  it("blends a 0–10 LLM average at full 40% weight", () => {
+    const b = scoreRepo(repo("a")).breakdown;
+    const heuristic = (
+      0.35 * (b.engineering_depth / 35) +
+      0.25 * (b.code_substance / 25) +
+      0.15 * (b.testing / 15) +
+      0.1 * (b.docs / 10) +
+      0.1 * (b.shipping / 10) +
+      0.05 * (b.ownership / 5)
+    ) * 10;
+    const perfect = { problem_clarity: 10, design_quality: 10, complexity_handled: 10, code_readability: 10, one_line_summary: "Shipped it." };
+    expect(finalScore(repo("a"), perfect)).toBeCloseTo(0.6 * heuristic + 0.4 * 10, 5);
+    expect(finalScore(repo("a"), { ...perfect, problem_clarity: 2 })).toBeLessThan(finalScore(repo("a"), perfect));
   });
 });
 

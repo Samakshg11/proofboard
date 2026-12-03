@@ -1,58 +1,90 @@
+import { dateForIndex, isFutureDay } from "@/lib/activity";
 import { cn } from "@/lib/utils";
 
 const levels = ["bg-panel-2", "bg-accent/20", "bg-accent/40", "bg-accent/70", "bg-accent"];
 const words = ["No activity", "1–2 contributions", "3–5 contributions", "6–8 contributions", "9+ contributions"];
 
-function dateForIndex(i: number, total: number): string {
-  const today = new Date();
-  today.setUTCHours(0, 0, 0, 0);
-  return new Date(today.getTime() - (total - 1 - i) * 86_400_000).toISOString().slice(0, 10);
-}
+export function ActivityHeatmap({
+  days,
+  counts,
+  label = "GitHub activity, last 12 months",
+}: {
+  days: number[];
+  counts?: number[];
+  label?: string;
+}) {
+  // Exact counts are optional: older snapshots only have the bucketed levels.
+  const exactCounts = counts && counts.length === days.length ? counts : undefined;
+  const total = exactCounts?.reduce((sum, count) => sum + count, 0);
+  const weeks = Math.ceil(days.length / 7);
 
-export function ActivityHeatmap({ days, label = "GitHub activity, last 34 weeks" }: { days: number[]; label?: string }) {
   if (!days.length || days.every((day) => day === 0)) {
     return (
       <div className="mono rounded-xl border border-dashed border-line p-4 text-xs text-muted">
-        No public activity in the last 34 weeks.
+        No public activity in the last 12 months.
       </div>
     );
   }
 
-  const monthLabels = days.map((_, i) => {
-    if (i % 7 !== 0) return "";
-    const date = dateForIndex(i, days.length);
+  const monthLabels = Array.from({ length: weeks }, (_, week) => {
+    const date = dateForIndex(week * 7);
     const month = new Date(date).toLocaleString("en", { month: "short", timeZone: "UTC" });
-    const previous = dateForIndex(Math.max(0, i - 7), days.length);
-    const previousMonth = new Date(previous).toLocaleString("en", { month: "short", timeZone: "UTC" });
-    return month === previousMonth ? "" : month;
+    if (week === 0) return month;
+    const previous = new Date(dateForIndex((week - 1) * 7)).toLocaleString("en", { month: "short", timeZone: "UTC" });
+    return month === previous ? "" : month;
   });
 
   return (
     <div className="overflow-x-auto">
       <div className="flex gap-1">
-        {monthLabels.map((month, i) => (
-          <span key={i} className="mono w-3 shrink-0 text-[8px] text-muted">{month}</span>
+        <span className="w-6 shrink-0" />
+        {monthLabels.map((month, index) => (
+          <span key={index} className="mono w-3 shrink-0 text-[8px] text-muted">{month}</span>
         ))}
       </div>
-      <div className="mt-1 grid grid-flow-col grid-rows-7 gap-1" role="img" aria-label={label}>
-        {days.map((level, i) => {
-          const bucket = Math.min(4, Math.max(0, level));
-          const date = dateForIndex(i, days.length);
-          return (
-            <span
-              key={i}
-              title={`${date}: ${words[bucket]}`}
-              aria-label={`${date}: ${words[bucket]}`}
-              className={cn("h-3 w-3 rounded-[3px]", levels[bucket])}
-            />
-          );
-        })}
+      <div className="mt-1 flex gap-1">
+        <div className="grid shrink-0 grid-rows-7 gap-1 text-[8px] leading-3 text-muted">
+          <span className="h-3" />
+          <span className="h-3">Mon</span>
+          <span className="h-3" />
+          <span className="h-3">Wed</span>
+          <span className="h-3" />
+          <span className="h-3">Fri</span>
+          <span className="h-3" />
+        </div>
+        <div className="grid grid-flow-col grid-rows-7 gap-1" role="img" aria-label={label}>
+          {days.map((level, index) => {
+            const future = isFutureDay(index);
+            const date = dateForIndex(index);
+            const bucket = future ? 0 : Math.min(4, Math.max(0, level));
+            const exact = exactCounts?.[index];
+            const detail = future
+              ? "No activity yet"
+              : typeof exact === "number"
+                ? `${exact} contribution${exact === 1 ? "" : "s"}`
+                : words[bucket];
+            return (
+              <span
+                key={index}
+                title={`${date}: ${detail}`}
+                aria-label={`${date}: ${detail}`}
+                className={cn("h-3 w-3 rounded-[3px]", future ? "bg-transparent" : levels[bucket])}
+              />
+            );
+          })}
+        </div>
       </div>
       <div className="mono mt-3 flex items-center gap-2 text-[10px] text-muted">
         <span>Less</span>
-        {levels.map((level, i) => <span key={i} className={cn("h-2.5 w-2.5 rounded-[2px]", level)} title={words[i]} />)}
+        {levels.map((level, index) => <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", level)} title={words[index]} />)}
         <span>More</span>
+        {typeof total === "number" && (
+          <span className="ml-auto text-accent">{total} contributions</span>
+        )}
       </div>
+      {exactCounts && (
+        <p className="mono mt-2 text-[10px] text-muted">Hover a day for its exact count.</p>
+      )}
     </div>
   );
 }

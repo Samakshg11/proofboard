@@ -11,12 +11,18 @@ function fallbackStory(repo: GitHubRepo): string {
   return parts.length ? `Public GitHub project — ${parts.join(" · ")}.` : "Public repository on GitHub.";
 }
 
-export function toProject(repo: GitHubRepo, story: string | undefined, index: number): Project {
+export function toProject(
+  repo: GitHubRepo,
+  story: string | undefined,
+  index: number,
+  demoUrl?: string | null,
+): Project {
   return {
     title: repo.name,
     story: story || fallbackStory(repo),
     stack: [repo.language, ...repo.topics.slice(0, 2)].filter((item): item is string => Boolean(item)),
-    demoUrl: repo.homepage,
+    // An explicit link on the pin wins over GitHub's homepage field.
+    demoUrl: demoUrl || repo.homepage || null,
     repoUrl: repo.htmlUrl,
     stars: repo.stars,
     commits: repo.commits ?? 0,
@@ -124,6 +130,7 @@ export type LlmScoreSummary = {
   complexity_handled: number;
   code_readability: number;
   one_line_summary: string;
+  talking_points?: string[];
 };
 
 export type RepoForScoring = {
@@ -206,8 +213,12 @@ export function finalScore(repo: RepoForScoring, llm?: LlmScoreSummary): number 
   const llmValues = llm
     ? [llm.problem_clarity, llm.design_quality, llm.complexity_handled, llm.code_readability].filter((value) => Number.isFinite(value))
     : [];
-  const llmAvg = llmValues.length ? llmValues.reduce((a, b) => a + b, 0) / llmValues.length : 0;
-  const combined = 0.6 * heuristic + 0.4 * (llmAvg / 10);
+  // No LLM data: the deterministic heuristic stands on its own (0–10).
+  // With LLM data: 60% heuristic + 40% LLM average — both already on 0–10,
+  // so no extra /10 here or the LLM contribution would be ten times too small.
+  if (!llmValues.length) return Math.min(10, Math.max(0, heuristic));
+  const llmAvg = llmValues.reduce((a, b) => a + b, 0) / llmValues.length;
+  const combined = 0.6 * heuristic + 0.4 * llmAvg;
   return Math.min(10, Math.max(0, combined));
 }
 
@@ -253,7 +264,7 @@ export function selectTopN(
       evidence: candidate.result.evidence.slice(0, 3),
       red_flags: [],
       llmSummary: llmScores?.[candidate.repo.fullName]?.one_line_summary,
-      talkingPoints: [],
+      talkingPoints: llmScores?.[candidate.repo.fullName]?.talking_points ?? [],
     });
   }
 
@@ -305,6 +316,7 @@ export function computeStats(github: GitHubProfileData, projects: Project[]) {
     activeDays: github.heatmap.filter((day) => day > 0).length,
     mergedPrs: github.mergedPrs,
     liveDemos: projects.filter((project) => project.demoUrl).length,
-    repos: github.repos.length,
+    // The repo list is capped by pagination; GitHub's own count is the real total.
+    repos: github.publicRepoCount ?? github.repos.length,
   };
 }

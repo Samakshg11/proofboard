@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prisma } from "@/lib/db";
 
-export type PinnedProject = { fullName: string; story: string };
+export type PinnedProject = { fullName: string; story: string; demoUrl?: string | null };
 export type SavedProfile = { username: string; pinned: PinnedProject[]; updatedAt: string };
 
 export type Application = {
@@ -77,6 +77,7 @@ export async function getSavedProfile(username: string): Promise<SavedProfile | 
         pinned: user.projects.map((project) => ({
           fullName: project.repoUrl?.replace("https://github.com/", "") ?? "",
           story: project.story ?? project.description ?? "",
+          demoUrl: project.demoUrl ?? null,
         })),
         updatedAt: user.updatedAt.toISOString(),
       };
@@ -107,6 +108,7 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
           slug: `${item.fullName.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-${index}`,
           description: item.story,
           story: item.story,
+          demoUrl: item.demoUrl ?? null,
           repoUrl: `https://github.com/${item.fullName}`,
           tags: [],
           pinned: true,

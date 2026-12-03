@@ -21,10 +21,15 @@ from signals the GitHub API exposes — nothing is invented.
 ## Final score (0–10, stored as 0–100)
 
 ```
-final = 0.6 × heuristicNorm10 + 0.4 × llmAvg10   (llmAvg10 = 0 when LLM is unavailable)
+final = heuristicNorm10                       (no LLM data)
+final = 0.6 × heuristicNorm10 + 0.4 × llmAvg10 (LLM data available)
 ```
 
 Final score is rounded to a whole number out of 10 (displayed out of 100).
+Both inputs are on the same 0–10 scale, so the LLM contributes at most 4 of
+the 10 points. With the current signals a perfect repo earns 57 heuristic
+points: testing is deliberately 0, and docs/shipping/ownership top out at
+2/4/2 in practice.
 
 ## Heuristic sub-scores
 
@@ -49,8 +54,8 @@ Stars and forks are **never** part of the score — only used as ranking context
     {
       "repo": "owner/name",
       "category": "backend/api",
-      "score": 82,
-      "breakdown": { "engineering_depth": 28, "code_substance": 19, "testing": 10, "docs": 8, "shipping": 5, "ownership": 4 },
+      "score": 63,
+      "breakdown": { "engineering_depth": 24, "code_substance": 19, "testing": 0, "docs": 2, "shipping": 4, "ownership": 2 },
       "evidence": ["described on GitHub", "59 commits in the last year", "live demo link"],
       "red_flags": [],
       "llm_summary": "...",
@@ -71,10 +76,12 @@ work when evidence allows.
 
 ## LLM step
 
-For the top candidates an LLM may refine with problem clarity, design quality,
-complexity handled and code readability (one-line summary + talking points). If the
-LLM is unavailable the deterministic heuristic is used alone and the result is
-marked accordingly.
+For up to eight candidates that passed the hard exclusions, Gemini scores problem
+clarity, design quality, complexity handled and code readability, plus a one-line
+summary and talking points. The request has a 10-second deadline; any model or
+parsing failure falls back to the deterministic heuristic alone, and the API
+reports `llmRefined: false` so callers can tell which path ran. Gemini never sees
+source code — only the same GitHub metadata the heuristic uses.
 
 ## Assumptions & limits
 

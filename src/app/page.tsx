@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Github, Check, ExternalLink, AlertCircle } from "lucide-react";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
+import { HEATMAP_DAYS } from "@/lib/activity";
 
 const errors: Record<string, string> = {
   "oauth-not-configured": "GitHub sign-in is not configured on this deployment. Use the demo button below to try ProofBoard.",
@@ -93,8 +94,8 @@ export default async function Home({
                   </div>
                 ))}
               </div>
-              <p className="mono mt-4 text-[10px] text-muted">Live GitHub activity, last 34 weeks</p>
-              <div className="mt-2"><ActivityHeatmap days={Array.from({ length: 238 }, (_, i) => (i % 7 === 0 ? 0 : (i * 7) % 5))} label="Example activity" /></div>
+              <p className="mono mt-4 text-[10px] text-muted">Live GitHub activity, last 12 months</p>
+              <div className="mt-2"><ActivityHeatmap days={Array.from({ length: HEATMAP_DAYS }, (_, i) => (i % 7 === 0 ? 0 : (i * 7) % 5))} label="Example activity" /></div>
             </div>
             <div className="space-y-2">
               {[["shipped", "A dashboard founders actually open", "TypeScript · Next.js"], ["proof", "From commits to a link you can send", "React · API"], ["signal", "Real activity, not skill lists", "Node · GraphQL"]].map(([title, story, stack]) => (
