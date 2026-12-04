@@ -60,7 +60,7 @@ export function ProjectCard({ project }: { project: Project }) {
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-[16px] font-semibold tracking-tight">
             {path ? (
-              <Link href={path} className="transition-colors hover:text-accent-2">
+              <Link href={path} className="pressable -my-1 py-1 transition-colors hover:text-accent-2">
                 {project.title}
               </Link>
             ) : (
@@ -90,25 +90,25 @@ export function ProjectCard({ project }: { project: Project }) {
 
         <div className="flex items-center gap-4 pt-1 text-[14px]">
           {project.demoUrl && (
-            <a href={project.demoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-accent transition-opacity hover:opacity-80">
+            <a href={project.demoUrl} target="_blank" rel="noreferrer" className="pressable -my-2 inline-flex items-center gap-1.5 py-2 text-accent hover:opacity-80">
               Live demo <ArrowUpRight size={13} />
             </a>
           )}
-          <a href={project.repoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-muted transition-colors hover:text-text">
+          <a href={project.repoUrl} target="_blank" rel="noreferrer" className="pressable -my-2 inline-flex items-center gap-1.5 py-2 text-muted hover:text-text">
             <Github size={13} /> Source
           </a>
           {path && (
             <>
               <Link
                 href={path}
-                className="ml-auto inline-flex items-center gap-1.5 text-faint transition-colors hover:text-text"
+                className="pressable ml-auto -my-2 inline-flex items-center gap-1.5 py-2 text-faint hover:text-text"
               >
                 Project page <ArrowUpRight size={12} />
               </Link>
               <button
                 onClick={shareCard}
                 aria-label={`Copy share card link for ${project.title}`}
-                className="inline-flex items-center gap-1.5 text-faint transition-colors hover:text-text"
+                className="pressable -my-2 inline-flex items-center gap-1.5 py-2 text-faint hover:text-text"
               >
                 {copied ? <Check size={13} className="text-accent" /> : <Share2 size={13} />}
                 {copied ? "Copied" : "Share card"}

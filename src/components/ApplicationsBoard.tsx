@@ -150,7 +150,7 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
             className="field"
           />
         </label>
-        <button disabled={adding} className="btn btn-primary">
+        <button disabled={adding} className="btn btn-primary pressable">
           {adding ? <Loader2 size={15} className="animate-spin" /> : <Plus size={15} />} Add
         </button>
       </form>
@@ -183,13 +183,13 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
                   <select
                     value={application.status}
                     onChange={(event) => changeStatus(application.id, event.target.value)}
-                    className={`rounded-full border border-white/[0.15] bg-white/[0.07] px-2.5 py-1 text-[14px] outline-none transition-colors hover:border-white/20 ${STATUS_STYLE[application.status] ?? "text-muted"}`}
+                    className={`pressable min-h-11 rounded-full border border-white/[0.15] bg-white/[0.07] px-3 text-[14px] outline-none hover:border-white/20 ${STATUS_STYLE[application.status] ?? "text-muted"}`}
                   >
                     {STATUSES.map((item) => <option key={item} value={item}>{item}</option>)}
                   </select>
                 </label>
                 {application.url && (
-                  <a href={application.url} target="_blank" rel="noreferrer" className="text-[14px] text-accent hover:underline">
+                  <a href={application.url} target="_blank" rel="noreferrer" className="pressable -my-2 inline-flex min-h-11 items-center px-1 text-[14px] text-accent hover:underline">
                     open
                   </a>
                 )}
@@ -197,7 +197,7 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
                   onClick={() => remove(application.id)}
                   onBlur={() => setConfirmId(null)}
                   aria-label={confirmId === application.id ? `Confirm delete ${application.company}` : `Delete ${application.company}`}
-                  className={`text-[14px] transition-colors ${confirmId === application.id ? "text-red-400" : "text-faint hover:text-red-400"}`}
+                  className={`pressable inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 text-[14px] ${confirmId === application.id ? "text-red-400" : "text-faint hover:text-red-400"}`}
                 >
                   {confirmId === application.id ? "Confirm delete" : <Trash2 size={14} />}
                 </button>

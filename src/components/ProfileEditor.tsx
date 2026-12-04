@@ -204,15 +204,15 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
               className="field mt-2"
             />
           </label>
-          <button onClick={load} disabled={loading} aria-label="Load repositories" className="btn btn-ghost">
+          <button onClick={load} disabled={loading} aria-label="Load repositories" className="btn btn-ghost pressable">
             {loading ? <Loader2 size={15} className="animate-spin" /> : "Load repos"}
           </button>
           {editable && (
-            <button onClick={quickFill} disabled={loading || repos.length === 0} className="btn btn-ghost">
+            <button onClick={quickFill} disabled={loading || repos.length === 0} className="btn btn-ghost pressable">
               Pin top 4 ranked
             </button>
           )}
-          <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost">
+          <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost pressable">
             View profile <ExternalLink size={13} />
           </Link>
         </div>
@@ -322,7 +322,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                     checked={isSelected}
                     onChange={() => toggle(repo.fullName)}
                     disabled={!editable}
-                    className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#2997ff]"
+                    className="mt-1 h-4 w-4 shrink-0 accent-[#2997ff]"
                     aria-label={`Pin ${repo.name}`}
                   />
                   <div className="min-w-0 flex-1">
@@ -373,7 +373,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                           <button
                             onClick={() => suggest(repo)}
                             disabled={suggesting === repo.fullName}
-                            className="inline-flex items-center gap-1.5 text-[15px] text-accent transition-opacity hover:opacity-80 disabled:opacity-50"
+                            className="pressable -my-2 inline-flex min-h-11 items-center gap-1.5 py-2 text-[15px] text-accent hover:opacity-80 disabled:opacity-50"
                           >
                             {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines
                           </button>
@@ -382,7 +382,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                           <button
                             key={index}
                             onClick={() => setStories((current) => ({ ...current, [repo.fullName]: line.slice(0, STORY_LIMIT) }))}
-                            className="block w-full rounded-xl border border-white/[0.13] bg-white/[0.03] px-3 py-2 text-left text-[15px] text-muted transition-colors hover:border-white/20 hover:text-text"
+                            className="pressable block min-h-11 w-full rounded-xl border border-white/[0.13] bg-white/[0.03] px-3 py-2 text-left text-[15px] text-muted hover:border-white/20 hover:text-text"
                           >
                             {line}
                           </button>
@@ -401,7 +401,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         <div className="sticky bottom-4 z-30">
           <div className="slide-up flex items-center justify-between gap-3 rounded-full border border-white/[0.12] bg-black/80 px-4 py-2.5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
             <span className="mono text-[14px] text-muted">{selected.length}/4 pinned</span>
-            <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary">
+            <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary pressable">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
               {saving ? "Saving…" : "Save profile"}
             </button>

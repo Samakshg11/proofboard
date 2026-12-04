@@ -55,14 +55,14 @@ export function CopyLinkButton({ path, label = "Copy profile link" }: { path: st
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <button onClick={copy} className="btn btn-primary">
+        <button onClick={copy} className="btn btn-primary pressable">
           {state === "copied" ? <Check size={15} /> : <Link2 size={15} />}
           {state === "copied" ? "Link copied" : state === "failed" ? "Select the link below" : label}
         </button>
         <button
           onClick={share}
           aria-label="Share profile link"
-          className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.14] bg-white/[0.13] text-muted transition-colors hover:border-white/25 hover:text-text"
+          className="pressable grid h-11 w-11 place-items-center rounded-full border border-white/[0.14] bg-white/[0.13] text-muted hover:border-white/25 hover:text-text"
         >
           <Share2 size={15} />
         </button>

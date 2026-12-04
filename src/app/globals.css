@@ -23,7 +23,7 @@
   html {
     scroll-behavior: smooth;
     color-scheme: dark;
-    -webkit-tap-highlight-color: transparent;
+    -webkit-tap-highlight-color: rgba(41, 151, 255, 0.18);
   }
 
   body {
@@ -188,6 +188,19 @@
     pointer-events: none;
   }
 
+  /* Immediate, consistent feedback for taps as well as clicks. */
+  .pressable {
+    touch-action: manipulation;
+    transition:
+      transform 0.12s cubic-bezier(0.22, 0.61, 0.36, 1),
+      background-color 0.12s ease,
+      border-color 0.12s ease,
+      color 0.12s ease,
+      opacity 0.12s ease;
+  }
+
+  .pressable:active { transform: scale(0.96); }
+
   .btn-primary {
     background: linear-gradient(180deg, #ffffff, #e8e8ec);
     color: #08080a;
@@ -270,21 +283,19 @@
 
 @layer components {
   /* Scroll-triggered reveal: content settles in with a soft focus pull. */
+  /* Opacity + transform only: filter/blur here is expensive during scroll. */
   .reveal {
     opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(0.992);
-    filter: blur(8px);
+    transform: translate3d(0, 18px, 0);
     transition:
-      opacity 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-      transform 0.85s cubic-bezier(0.22, 0.61, 0.36, 1),
-      filter 0.85s ease;
+      opacity 0.6s cubic-bezier(0.22, 0.61, 0.36, 1),
+      transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
     transition-delay: var(--reveal-delay, 0ms);
   }
 
   .reveal[data-visible="true"] {
     opacity: 1;
     transform: none;
-    filter: none;
   }
 
   /* Pointer-tracked spotlight, used by cards and directory rows. */
@@ -438,8 +449,20 @@
   to { transform: translate3d(-4%, -4%, 0) scale(1.1); }
 }
 
+/* Touch has no hover: never leave a lifted or glowing state stuck after a tap. */
+@media (hover: none) {
+  .surface-hover:hover { transform: none; }
+  .spotlight:hover::after { opacity: 0; }
+  .heat-cell:hover { transform: none; }
+}
+
+/* Keep animated blurred fields off small / low-power screens. */
+@media (hover: none), (max-width: 639px) {
+  .aurora { animation: none; }
+}
+
 @media (scripting: none) {
-  .reveal { opacity: 1; transform: none; filter: none; }
+  .reveal { opacity: 1; transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

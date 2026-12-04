@@ -32,7 +32,7 @@ export function DirectoryGrid({ entries }: { entries: Entry[] }) {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search builders or projects"
           aria-label="Search builders or projects"
-          className="w-full bg-transparent text-[15px] outline-none placeholder:text-faint"
+          className="min-h-11 w-full bg-transparent text-[15px] outline-none placeholder:text-faint"
         />
       </div>
 
@@ -48,7 +48,7 @@ export function DirectoryGrid({ entries }: { entries: Entry[] }) {
               href={`/profile/${entry.username}`}
               onPointerMove={trackPointer}
               style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }}
-              className="surface surface-hover spotlight fade-up group flex flex-col p-5"
+              className="surface surface-hover spotlight fade-up pressable group flex flex-col p-5 active:scale-[0.99]"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
