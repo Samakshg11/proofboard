@@ -75,7 +75,7 @@ export default async function Home({
             Proof, not claims
           </div>
 
-          <h1 className="fade-up stagger-1 mx-auto mt-7 max-w-4xl text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.04em] sm:text-6xl lg:text-[4.5rem]">
+           <h1 className="display-heading fade-up stagger-1 mx-auto mt-7 max-w-4xl font-semibold">
             Your résumé says you built it.
             <span className="text-sheen mt-1 block">
               This shows it.

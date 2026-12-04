@@ -116,7 +116,7 @@ export default async function ProfilePage({ params }: Props) {
               </span>
               <div>
                 <p className="eyebrow">Proof of work</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{github.name}</h1>
+                <h1 className="display-heading-sm mt-2 font-semibold">{github.name}</h1>
                 <p className="mono mt-1.5 text-[14px] text-accent">@{github.login}</p>
               </div>
             </div>
