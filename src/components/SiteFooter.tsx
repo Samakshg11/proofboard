@@ -3,10 +3,10 @@ import { Github } from "lucide-react";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-white/[0.13]">
+    <footer className="editorial-rule mt-auto">
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-6 py-9 sm:flex-row sm:justify-between">
-        <p className="text-[14px] text-faint">
-          <span className="text-text/70">◆</span> ProofBoard — proof, not claims.
+          <p className="mono text-[12px] uppercase tracking-[0.16em] text-faint">
+          <span className="text-accent">◆</span> ProofBoard — proof, not claims.
         </p>
         <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[14px] text-muted">
           <Link href="/explore" className="transition-colors hover:text-text">Explore</Link>
