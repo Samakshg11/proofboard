@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, Save, ExternalLink, Sparkles } from "lucide-react";
+import { Loader2, Save, ExternalLink, Sparkles, ChevronDown, ChevronUp } from "lucide-react";
 import type { GitHubRepo } from "@/lib/github";
 import type { PinnedProject } from "@/lib/store";
 import type { RepoScore } from "@/lib/transform";
@@ -44,6 +44,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [suggesting, setSuggesting] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
+  const [showAllRepos, setShowAllRepos] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
 
   // Signed-in users may browse any username, but can only save their own profile.
@@ -51,6 +52,12 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const editable = canEdit && isOwnProfile;
   const { recommended, other } = partitionRepos(repos);
   const ordered = [...recommended, ...other];
+  const visibleRecommended = showAllRepos
+    ? recommended
+    : recommended.filter((repo, index) => index < 8 || selected.includes(repo.fullName));
+  const visibleOther = showAllRepos ? other : other.filter((repo) => selected.includes(repo.fullName));
+  const visibleRepos = [...visibleRecommended, ...visibleOther];
+  const hiddenRepoCount = ordered.length - visibleRepos.length;
   // Badges must follow the scored shortlist, not the separate display sort.
   const scoreRank = new Map(selections.map((selection, index) => [selection.repo.toLowerCase(), index]));
 
@@ -72,8 +79,9 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       setSelected(data.pinned.map((item) => item.fullName));
       setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
       setDemoUrls(Object.fromEntries(data.pinned.filter((item) => item.demoUrl).map((item) => [item.fullName, item.demoUrl as string])));
+      setShowAllRepos(false);
       setStatus(data.repos.length
-        ? `Loaded ${data.repos.length} repositories — best shipped work ranked by quality, then filtered for real projects.${data.llmRefined ? " Shortlist refined by AI." : ""}`
+        ? `Found ${data.repos.length} repositories. Start with the focused shortlist below.${data.llmRefined ? " Shortlist refined by AI." : ""}`
         : "No public repos found. Add a public project on GitHub, then press “Load repos” again.");
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -300,14 +308,14 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       )}
 
       <div className="space-y-3">
-        {ordered.map((repo, i) => {
+        {visibleRepos.map((repo, i) => {
           const isSelected = selected.includes(repo.fullName);
           const story = stories[repo.fullName] ?? "";
           const rank = scoreRank.get(repo.fullName.toLowerCase());
           const isPick = rank !== undefined && rank < 4;
           return (
             <Fragment key={repo.fullName}>
-              {i === recommended.length && other.length > 0 && (
+              {i === visibleRecommended.length && visibleOther.length > 0 && (
                 <div className="pt-8">
                   <h3 className="text-[15px] font-semibold tracking-tight">Other repositories</h3>
                   <p className="mt-1 text-[15px] text-muted">
@@ -396,6 +404,18 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           );
         })}
       </div>
+
+      {(showAllRepos || hiddenRepoCount > 0) && ordered.length > 8 && (
+        <button
+          type="button"
+          onClick={() => setShowAllRepos((current) => !current)}
+          className="pressable flex min-h-11 w-full items-center justify-center gap-2 border-y border-white/[0.1] py-3 text-[14px] text-muted transition-colors hover:text-text"
+          aria-expanded={showAllRepos}
+        >
+          {showAllRepos ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+          {showAllRepos ? "Hide extra repositories" : `Show ${hiddenRepoCount} more repositories`}
+        </button>
+      )}
 
       {editable && (
         <div className="sticky bottom-4 z-30">
