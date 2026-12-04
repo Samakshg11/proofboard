@@ -50,13 +50,7 @@ export default async function Home({
       <SiteHeader />
 
       <main className="relative flex-1 overflow-hidden">
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[640px] page-glow" />
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <span className="aurora aurora-1 left-[14%] top-[-220px] h-[520px] w-[720px] bg-[radial-gradient(circle,rgba(41,151,255,0.22),transparent_70%)]" />
-          <span className="aurora aurora-2 right-[-160px] top-[40px] h-[380px] w-[420px] bg-[radial-gradient(circle,rgba(255,255,255,0.09),transparent_70%)]" />
-          <span className="aurora aurora-3 left-[-180px] top-[180px] h-[360px] w-[400px] bg-[radial-gradient(circle,rgba(127,188,255,0.12),transparent_70%)]" />
-        </div>
-        <div className="pointer-events-none absolute inset-0 grid-bg-mask opacity-60" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] page-glow" />
 
         {message && (
           <div className="relative mx-auto mt-6 max-w-7xl px-6">
@@ -69,120 +63,70 @@ export default async function Home({
           </div>
         )}
 
-        <section className="relative mx-auto max-w-7xl px-6 pb-16 pt-20 text-center sm:pt-28">
-          <div className="fade-up mx-auto inline-flex items-center gap-2 rounded-full border border-white/[0.15] bg-white/[0.07] px-3.5 py-1.5 text-[13px] text-muted backdrop-blur">
-            <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
-            Proof, not claims
+        <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 pb-20 pt-20 sm:pt-28 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.9fr)] lg:gap-20">
+          <div>
+            <div className="fade-up inline-flex items-center gap-2 text-[13px] text-muted">
+              <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
+              <span className="mono uppercase tracking-[0.16em]">Proof, not claims</span>
+            </div>
+            <h1 className="display-heading fade-up stagger-1 mt-7 max-w-[16ch] font-semibold">
+              Your résumé says you built it.
+              <span className="text-sheen mt-1 block">This shows it.</span>
+            </h1>
+            <p className="fade-up stagger-2 mt-7 max-w-xl text-[17px] leading-relaxed text-muted sm:text-lg">
+              One link that pulls your live apps, real commits and merged PRs from GitHub — so a founder can see what you can build in ten seconds.
+            </p>
+            <div className="fade-up stagger-3 mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+              <Link href={demoEnabled ? "/api/demo-login?username=samakshg11" : "/dashboard"} className="btn btn-primary px-6 py-3 text-sm">
+                Build your proof profile <ArrowRight size={15} />
+              </Link>
+              <Link href="/profile/samakshg11" className="btn btn-ghost px-6 py-3 text-sm">
+                <Github size={15} /> See a live example
+              </Link>
+            </div>
+            <p className="fade-up stagger-3 mt-4 text-[13px] text-faint">No signup needed — the demo opens an editor instantly.</p>
           </div>
 
-           <h1 className="display-heading fade-up stagger-1 mx-auto mt-7 max-w-4xl font-semibold">
-            Your résumé says you built it.
-            <span className="text-sheen mt-1 block">
-              This shows it.
-            </span>
-          </h1>
-
-          <p className="fade-up stagger-2 mx-auto mt-6 max-w-xl text-[17px] leading-relaxed text-muted sm:text-lg">
-            One link that pulls your live apps, real commits and merged PRs from GitHub — so a founder can see what you can build in ten seconds.
-          </p>
-
-          <div className="fade-up stagger-3 mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <Link
-              href={demoEnabled ? "/api/demo-login?username=samakshg11" : "/dashboard"}
-              className="btn btn-primary px-6 py-3 text-sm"
-            >
-              Build your proof profile <ArrowRight size={15} />
-            </Link>
-            <Link href="/profile/samakshg11" className="btn btn-ghost px-6 py-3 text-sm">
-              <Github size={15} /> See a live example
-            </Link>
-          </div>
-
-          <p className="fade-up stagger-3 mt-4 text-[13px] text-faint">
-            No signup needed — the demo opens an editor instantly.
-          </p>
-
-          <div className="fade-up stagger-4 relative mx-auto mt-16 max-w-5xl">
-            <div className="pointer-events-none absolute -inset-x-8 -top-16 h-48 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(255,255,255,0.09),transparent_70%)]" />
-            <div className="surface relative overflow-hidden text-left">
-              <div className="flex items-center gap-2 border-b border-white/[0.07] px-5 py-3">
-                <span className="h-2.5 w-2.5 rounded-full bg-white/[0.14]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-white/[0.15]" />
-                <span className="h-2.5 w-2.5 rounded-full bg-white/[0.07]" />
-                <span className="mono mx-auto text-[12px] text-faint">proofboard.app/@you</span>
-                <span className="label rounded-full border border-white/[0.15] px-2 py-0.5 text-[8px]">Live</span>
+          <div className="fade-up stagger-4 proof-specimen">
+            <div className="flex items-center justify-between border-b border-white/[0.12] pb-4">
+              <div>
+                <span className="eyebrow">Public proof profile</span>
+                <div className="mono mt-2 text-[13px] text-accent">@samakshg11</div>
               </div>
-
-              <div className="grid gap-8 p-6 sm:grid-cols-[1.1fr_1fr] sm:p-8">
-                <div>
-                  <div className="flex items-center gap-3.5">
-                    <div className="grid h-12 w-12 place-items-center rounded-2xl border border-white/[0.12] bg-gradient-to-br from-white/[0.18] to-white/[0.02] text-sm font-semibold">
-                      SG
-                    </div>
-                    <div>
-                      <div className="text-sm font-semibold">Samaksh Garg</div>
-                      <div className="mono mt-0.5 text-[13px] text-accent">@samakshg11</div>
-                    </div>
-                    <span className="label ml-auto hidden rounded-full border border-white/[0.15] px-2 py-1 text-[8px] sm:block">
-                      GitHub
-                    </span>
-                  </div>
-
-                  <div className="mt-6 grid grid-cols-4 gap-2">
-                    {[
-                      ["active days", "148"],
-                      ["merged PRs", "12"],
-                      ["live demos", "4"],
-                      ["repos", "21"],
-                    ].map(([label, value]) => (
-                      <div key={label} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                        <div className="mono text-base font-semibold tabular-nums">{value}</div>
-                        <div className="label mt-1 text-[8px] leading-tight">{label}</div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <p className="mt-6 text-[14px] leading-relaxed text-muted">
-                    Full-stack developer shipping real products — React, Node and everything in between.
-                  </p>
-                </div>
-
-                <div className="space-y-2.5">
-                  {[
-                    ["A dashboard founders actually open", "TypeScript · Next.js"],
-                    ["From commits to a link you can send", "React · API"],
-                    ["Real activity, not skill lists", "Node · GraphQL"],
-                  ].map(([title, stack], index) => (
-                    <div key={title} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
-                      <div className="flex items-center gap-2">
-                        <span className="mono text-[12px] text-faint">0{index + 1}</span>
-                        <span className="text-[14px] font-medium">{title}</span>
-                        <span className="label ml-auto text-[8px]">{stack}</span>
-                      </div>
-                      <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
-                        {index === 0
-                          ? "Pinned, live and ready to click."
-                          : index === 1
-                            ? "One honest line about what shipped."
-                            : "Pulled from GitHub, updated on load."}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+              <span className="mono text-[11px] text-faint">01 / 04</span>
+            </div>
+            <div className="mt-6 flex items-end justify-between gap-4">
+              <div>
+                <div className="text-xl font-semibold">Samaksh Garg</div>
+                <p className="mt-1 max-w-xs text-sm leading-relaxed text-muted">Full-stack developer shipping real products.</p>
               </div>
-
-              <div className="border-t border-white/[0.07] px-6 py-5 sm:px-8">
-                <div className="flex items-center justify-between">
-                  <span className="label text-[11px]">Activity · last 12 months</span>
-                  <span className="mono text-[12px] text-accent">1,284 contributions</span>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-accent/40 text-sm font-semibold text-accent">SG</span>
+            </div>
+            <div className="mt-7 grid grid-cols-3 border-y border-white/[0.12] py-4">
+              {[["148", "active days"], ["12", "merged PRs"], ["4", "live demos"]].map(([value, label]) => (
+                <div key={label} className="border-r border-white/[0.1] pl-3 first:pl-0 last:border-0">
+                  <div className="mono text-lg font-semibold tabular-nums">{value}</div>
+                  <div className="label mt-1 text-[9px]">{label}</div>
                 </div>
-                <div className="mt-3">
-                  <ActivityHeatmap
-                    days={Array.from({ length: HEATMAP_DAYS }, (_, i) => (i % 7 === 0 ? 0 : (i * 7) % 5))}
-                    label="Example activity"
-                  />
+              ))}
+            </div>
+            <div className="mt-6 space-y-1">
+              {["proofboard", "one-link", "activity-api"].map((name, index) => (
+                <div key={name} className="proof-row group flex items-center gap-3 border-b border-white/[0.09] py-3">
+                  <span className="mono text-[11px] text-faint">0{index + 1}</span>
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent/80" />
+                  <span className="text-sm font-medium">{name}</span>
+                  <span className="mono ml-auto text-[10px] text-faint">{index === 0 ? "live demo" : "source linked"}</span>
+                  <ArrowUpRight size={13} className="text-faint transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </div>
-              </div>
+              ))}
+            </div>
+            <div className="mt-6 flex items-center justify-between">
+              <span className="label text-[10px]">Activity · last 12 months</span>
+              <span className="mono text-[11px] text-accent">1,284 contributions</span>
+            </div>
+            <div className="mt-3">
+              <ActivityHeatmap days={Array.from({ length: HEATMAP_DAYS }, (_, i) => (i % 7 === 0 ? 0 : (i * 7) % 5))} label="Example activity" />
             </div>
           </div>
         </section>

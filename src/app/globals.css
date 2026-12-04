@@ -108,6 +108,36 @@
       0 24px 48px -40px rgba(0, 0, 0, 0.9);
   }
 
+  .proof-specimen {
+    position: relative;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 1.35rem 0 1.1rem;
+  }
+
+  .proof-specimen::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--color-accent), transparent 78%);
+    opacity: 0.8;
+  }
+
+  .proof-specimen > * {
+    padding-left: 1.25rem;
+  }
+
+  .proof-row {
+    transition: color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .proof-row:hover {
+    color: var(--color-accent-2);
+    border-color: rgba(41, 151, 255, 0.38);
+  }
+
   .surface-hover {
     transition:
       transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1),
@@ -172,7 +202,7 @@
     justify-content: center;
     gap: 0.5rem;
     white-space: nowrap;
-    border-radius: 999px;
+    border-radius: 9px;
     border: 1px solid transparent;
     padding: 0.72rem 1.3rem;
     font-size: 1rem;
@@ -223,6 +253,12 @@
     border-color: rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.055);
     color: var(--color-text);
+  }
+
+  @media (max-width: 639px) {
+    .proof-specimen > * {
+      padding-left: 1rem;
+    }
   }
 
   .btn-ghost:hover {
