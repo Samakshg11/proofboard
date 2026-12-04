@@ -52,9 +52,9 @@ export default async function Home({
       <main className="relative flex-1 overflow-hidden">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[640px] page-glow" />
         <div className="pointer-events-none absolute inset-0 overflow-hidden">
-           <span className="aurora aurora-1 left-[14%] top-[-220px] h-[520px] w-[720px] bg-[radial-gradient(circle,rgba(242,100,79,0.16),transparent_70%)]" />
+          <span className="aurora aurora-1 left-[14%] top-[-220px] h-[520px] w-[720px] bg-[radial-gradient(circle,rgba(41,151,255,0.22),transparent_70%)]" />
           <span className="aurora aurora-2 right-[-160px] top-[40px] h-[380px] w-[420px] bg-[radial-gradient(circle,rgba(255,255,255,0.09),transparent_70%)]" />
-           <span className="aurora aurora-3 left-[-180px] top-[180px] h-[360px] w-[400px] bg-[radial-gradient(circle,rgba(255,176,106,0.1),transparent_70%)]" />
+          <span className="aurora aurora-3 left-[-180px] top-[180px] h-[360px] w-[400px] bg-[radial-gradient(circle,rgba(127,188,255,0.12),transparent_70%)]" />
         </div>
         <div className="pointer-events-none absolute inset-0 grid-bg-mask opacity-60" />
 
@@ -70,15 +70,15 @@ export default async function Home({
         )}
 
         <section className="relative mx-auto max-w-7xl px-6 pb-16 pt-20 text-center sm:pt-28">
-           <div className="fade-up mx-auto inline-flex items-center gap-2 rounded-full border border-accent/35 bg-accent/[0.07] px-3.5 py-1.5 text-[13px] text-muted">
+          <div className="fade-up mx-auto inline-flex items-center gap-2 rounded-full border border-white/[0.15] bg-white/[0.07] px-3.5 py-1.5 text-[13px] text-muted backdrop-blur">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
             Proof, not claims
           </div>
 
-           <h1 className="fade-up stagger-1 mx-auto mt-7 max-w-5xl text-[3.4rem] leading-[0.88] sm:text-7xl lg:text-[7.5rem]">
-             <span className="display block">Your résumé says you built it.</span>
-             <span className="display-italic mt-3 block text-accent">
-               This shows it.
+          <h1 className="fade-up stagger-1 mx-auto mt-7 max-w-4xl text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.04em] sm:text-6xl lg:text-[4.5rem]">
+            Your résumé says you built it.
+            <span className="text-sheen mt-1 block">
+              This shows it.
             </span>
           </h1>
 
@@ -102,7 +102,7 @@ export default async function Home({
             No signup needed — the demo opens an editor instantly.
           </p>
 
-           <div className="fade-up stagger-4 relative mx-auto mt-16 max-w-5xl">
+          <div className="fade-up stagger-4 relative mx-auto mt-16 max-w-5xl">
             <div className="pointer-events-none absolute -inset-x-8 -top-16 h-48 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(255,255,255,0.09),transparent_70%)]" />
             <div className="surface relative overflow-hidden text-left">
               <div className="flex items-center gap-2 border-b border-white/[0.07] px-5 py-3">
@@ -187,15 +187,15 @@ export default async function Home({
           </div>
         </section>
 
-         <section className="relative mx-auto max-w-7xl px-6 pb-20">
-           <Reveal>
-             <div className="grid gap-px overflow-hidden rounded-[14px] border border-white/[0.13] bg-white/[0.07] sm:grid-cols-3">
-               {features.map((feature) => (
-                 <div key={feature.title} className="bg-ink p-8">
+        <section className="relative mx-auto max-w-7xl px-6 pb-20">
+          <Reveal>
+            <div className="grid gap-px overflow-hidden rounded-[22px] border border-white/[0.13] bg-white/[0.07] sm:grid-cols-3">
+              {features.map((feature) => (
+                <div key={feature.title} className="bg-ink p-8">
                   <span className="grid h-9 w-9 place-items-center rounded-full border border-white/[0.15] text-muted">
                     <feature.icon size={15} strokeWidth={1.7} />
                   </span>
-                   <h2 className="mt-5 text-[17px] font-semibold">{feature.title}</h2>
+                  <h2 className="mt-5 text-[17px] font-semibold">{feature.title}</h2>
                   <p className="mt-2 text-[15px] leading-relaxed text-muted">{feature.body}</p>
                 </div>
               ))}
@@ -205,8 +205,8 @@ export default async function Home({
 
         <section className="relative mx-auto max-w-7xl px-6 pb-20">
           <div className="mx-auto max-w-2xl text-center">
-             <span className="eyebrow">01 / How it works</span>
-             <h2 className="display mt-3 text-4xl leading-none sm:text-6xl">Three steps. Ten seconds.</h2>
+            <span className="eyebrow">How it works</span>
+            <h2 className="mt-3 text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">Three steps. Ten seconds.</h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">
               No forms to fill, no skills to self-report. ProofBoard reads what you already shipped.
             </p>

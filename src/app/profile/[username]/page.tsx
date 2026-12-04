@@ -115,8 +115,8 @@ export default async function ProfilePage({ params }: Props) {
                 />
               </span>
               <div>
-                <p className="eyebrow">01 / Proof of work</p>
-                <h1 className="display mt-2 text-4xl leading-none sm:text-6xl">{github.name}</h1>
+                <p className="eyebrow">Proof of work</p>
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">{github.name}</h1>
                 <p className="mono mt-1.5 text-[14px] text-accent">@{github.login}</p>
               </div>
             </div>
@@ -153,7 +153,7 @@ export default async function ProfilePage({ params }: Props) {
           <section className="mt-16">
             <div className="flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.13] pb-4">
               <div>
-                <h2 className="display text-2xl leading-none sm:text-3xl">Shipped work.</h2>
+                <h2 className="text-[17px] font-semibold tracking-tight">Shipped work</h2>
                 <p className="mt-1 text-[15px] text-muted">Curated projects with live demos, not just repositories.</p>
               </div>
               <a
@@ -183,7 +183,7 @@ export default async function ProfilePage({ params }: Props) {
           <Reveal className="mt-14">
           <section className="surface p-6">
             <div className="flex flex-wrap items-end justify-between gap-2">
-              <h2 className="display text-2xl leading-none sm:text-3xl">Consistency.</h2>
+              <h2 className="text-[17px] font-semibold tracking-tight">Consistency</h2>
               <span className="label">Last 12 months</span>
             </div>
             <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-muted">

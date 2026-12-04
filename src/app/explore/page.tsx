@@ -36,8 +36,8 @@ export default async function Explore() {
         <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-[460px]" />
         <div className="relative mx-auto max-w-7xl px-6 pb-20 pt-16">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="eyebrow">01 / Directory</p>
-            <h1 className="display fade-up mt-4 text-5xl leading-none sm:text-7xl">Explore builders.</h1>
+            <p className="eyebrow">Directory</p>
+            <h1 className="fade-up mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">Explore builders</h1>
             <p className="fade-up stagger-1 mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-muted">
               Proof profiles with live demos, real commits and merged PRs — not self-reported skill lists.
             </p>
