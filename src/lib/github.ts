@@ -101,59 +101,58 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
 async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfileData> {
   const octokit = getClient();
 
-  let user: Awaited<ReturnType<typeof octokit.rest.users.getByUsername>>["data"] | null = null;
-  try {
-    user = (await octokit.rest.users.getByUsername({ username })).data;
-  } catch {
+  // These requests are independent. Running them together makes a cold render
+  // cost the slowest call instead of the sum of every call.
+  const [userResult, reposResult, prResult, activityResult] = await Promise.allSettled([
+    octokit.rest.users.getByUsername({ username }),
+    octokit.rest.repos.listForUser({
+      username,
+      sort: "updated" as const,
+      per_page: 30,
+      type: "owner" as const,
+    }),
+    octokit.rest.search.issuesAndPullRequests({
+      q: `is:pr is:merged author:${username}`,
+      per_page: 1,
+    }),
+    buildActivity(octokit, username),
+  ]);
+
+  if (userResult.status === "rejected") {
     const snapshot = await loadSnapshot(username);
     if (snapshot) return snapshot;
     throw new Error(`GitHub user "${username}" not found or rate limited, and no local snapshot exists.`);
   }
+  const user = userResult.value.data;
 
-  let repos: GitHubRepo[] = [];
-  try {
-    const result = await octokit.rest.repos.listForUser({
-      username,
-      sort: "updated",
-      per_page: 30,
-      type: "owner",
-    });
-    // Forks are kept in the list (not dropped silently) — the selector rejects
-    // forks with too few commits attributed to the user.
-    repos = result.data.map((repo) => ({
-      fullName: repo.full_name,
-      name: repo.name,
-      description: repo.description,
-      htmlUrl: repo.html_url,
-      homepage: repo.homepage || null,
-      language: repo.language ?? null,
-      topics: repo.topics ?? [],
-      stars: repo.stargazers_count ?? 0,
-      commits: 0, // filled from the GraphQL contribution calendar below
-      pushedAt: repo.pushed_at ?? null,
-      fork: repo.fork,
-      archived: repo.archived ?? false,
-    }));
-  } catch {
-    repos = [];
-  }
+  // Forks are kept in the list (not dropped silently) — the selector rejects
+  // forks with too few commits attributed to the user.
+  const repos: GitHubRepo[] = reposResult.status === "fulfilled"
+    ? reposResult.value.data.map((repo) => ({
+        fullName: repo.full_name,
+        name: repo.name,
+        description: repo.description,
+        htmlUrl: repo.html_url,
+        homepage: repo.homepage || null,
+        language: repo.language ?? null,
+        topics: repo.topics ?? [],
+        stars: repo.stargazers_count ?? 0,
+        commits: 0, // filled from the contribution calendar below
+        pushedAt: repo.pushed_at ?? null,
+        fork: repo.fork,
+        archived: repo.archived ?? false,
+      }))
+    : [];
 
-  let mergedPrs = 0;
-  try {
-    const result = await octokit.rest.search.issuesAndPullRequests({
-      q: `is:pr is:merged author:${username}`,
-      per_page: 1,
-    });
-    mergedPrs = result.data.total_count;
-  } catch {
-    mergedPrs = 0;
-  }
+  const mergedPrs = prResult.status === "fulfilled" ? prResult.value.data.total_count : 0;
 
-  const { heatmap, counts, commits } = await buildActivity(octokit, username);
+  const { heatmap, counts, commits } = activityResult.status === "fulfilled"
+    ? activityResult.value
+    : { heatmap: [] as number[], counts: [] as number[], commits: {} as Record<string, number> };
   for (const repo of repos) {
     repo.commits = commits[repo.fullName.toLowerCase()] ?? 0;
   }
-  repos = sortReposByQuality(repos);
+  const sortedRepos = sortReposByQuality(repos);
 
   return {
     login: user.login,
@@ -161,9 +160,9 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
     avatarUrl: user.avatar_url,
     bio: user.bio,
     location: user.location,
-    repos,
     publicRepoCount: user.public_repos,
     mergedPrs,
+    repos: sortedRepos,
     heatmap,
     heatmapCounts: counts,
     fetchedAt: new Date().toISOString(),

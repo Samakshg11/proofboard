@@ -54,7 +54,7 @@ export async function findReadmeDemoLink(fullName: string): Promise<string | nul
         "User-Agent": "proofboard",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(1_200),
     });
     if (response.ok) url = findDemoLinkInReadme(await response.text());
   } catch {

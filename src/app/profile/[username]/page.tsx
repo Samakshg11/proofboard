@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import Image from "next/image";
 import { Github, MapPin, ExternalLink } from "lucide-react";
 import { findReadmeDemoLink } from "@/lib/demo-link";
@@ -83,7 +84,10 @@ export default async function ProfilePage({ params }: Props) {
   }));
   const stats = computeStats(github, projects);
 
-  await recordView(github.login, null).catch(() => null);
+  // View tracking must never hold up the HTML response.
+  after(async () => {
+    await recordView(github.login, null).catch(() => null);
+  });
 
   const statItems: [string, number | string][] = [
     ["active days", stats.activeDays],
