@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { scoreReposWithLlm } from "@/lib/ai";
 import { fetchGitHubProfile } from "@/lib/github";
 import { cachedJson, rateLimit } from "@/lib/http";
 import { sessionUserFromRequest } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
-import { hardExcludeReason, selectTopN } from "@/lib/transform";
+import { selectTopN } from "@/lib/transform";
 
 export const runtime = "nodejs";
+
+const responseCache = new Map<string, { body: object; expires: number }>();
+const RESPONSE_CACHE_MS = 60_000;
 
 export async function GET(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
@@ -16,6 +18,9 @@ export async function GET(request: Request) {
   }
 
   const username = new URL(request.url).searchParams.get("username")?.trim() || "samakshg11";
+  const cacheKey = username.toLowerCase();
+  const cached = responseCache.get(cacheKey);
+  if (cached && cached.expires > Date.now()) return cachedJson(request, cached.body, 60);
 
   try {
     const [github, saved] = await Promise.all([
@@ -23,23 +28,11 @@ export async function GET(request: Request) {
       getSavedProfile(username).catch(() => null),
     ]);
 
-    // Only score candidates that already passed the hard exclusions, and cap
-    // the prompt so the optional LLM step stays cheap and bounded.
-    const candidates = github.repos
-      .filter((repo) => !hardExcludeReason(repo))
-      .slice(0, 8)
-      .map((repo) => ({
-        fullName: repo.fullName,
-        name: repo.name,
-        description: repo.description,
-        language: repo.language,
-        topics: repo.topics,
-        commits: repo.commits,
-      }));
-    const llmScores = await scoreReposWithLlm(candidates);
-    const selections = selectTopN(github.login, github.repos, 4, llmScores);
+    // Deterministic ranking stays on the request path. AI suggestions remain
+    // opt-in per project, so a profile never waits on an external model.
+    const selections = selectTopN(github.login, github.repos, 4, {});
 
-    return cachedJson(request, {
+    const body = {
       username: github.login,
       name: github.name,
       avatarUrl: github.avatarUrl,
@@ -53,10 +46,12 @@ export async function GET(request: Request) {
       source: github.source,
       pinned: saved?.pinned ?? [],
       selections,
-      llmRefined: Object.keys(llmScores).length > 0,
+      llmRefined: false,
       rejected: selections.rejected,
       warnings: selections.warnings,
-    });
+    };
+    responseCache.set(cacheKey, { body, expires: Date.now() + RESPONSE_CACHE_MS });
+    return cachedJson(request, body);
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "Could not load profile" },
@@ -88,5 +83,6 @@ export async function POST(request: Request) {
   }
 
   const saved = await saveSavedProfile(user, parsed.data.pinned);
+  responseCache.delete(user.trim().toLowerCase());
   return NextResponse.json({ ok: true, saved });
 }

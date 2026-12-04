@@ -86,6 +86,7 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
 // GitHub result for a few minutes so a burst of demo visitors does not
 // exhaust the API. Keyed case-insensitively.
 const cache = new Map<string, { data: GitHubProfileData; expires: number }>();
+const inFlight = new Map<string, Promise<GitHubProfileData>>();
 const CACHE_MS = 5 * 60 * 1000;
 
 export async function fetchGitHubProfile(username: string): Promise<GitHubProfileData> {
@@ -93,9 +94,17 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.data;
 
-  const data = await fetchGitHubProfileUncached(username);
-  cache.set(key, { data, expires: Date.now() + CACHE_MS });
-  return data;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const request = fetchGitHubProfileUncached(username)
+    .then((data) => {
+      cache.set(key, { data, expires: Date.now() + CACHE_MS });
+      return data;
+    })
+    .finally(() => inFlight.delete(key));
+  inFlight.set(key, request);
+  return request;
 }
 
 async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfileData> {
