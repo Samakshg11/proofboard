@@ -43,22 +43,15 @@ export function ProjectCard({ project }: { project: Project }) {
   return (
     <article
       onPointerMove={trackPointer}
-      className="surface surface-hover spotlight group flex h-full flex-col overflow-hidden"
+      className="surface surface-hover spotlight group flex h-full flex-col p-5"
     >
-      <div className="relative flex h-28 items-center justify-between px-5">
-        <div className="grid-bg-mask absolute inset-0 opacity-60" />
-        <div className="absolute inset-0 bg-[radial-gradient(130%_120%_at_15%_-10%,rgba(255,255,255,0.09),transparent_62%)]" />
-        <span className="relative grid h-11 w-11 place-items-center rounded-[14px] border border-white/[0.15] bg-white/[0.15] text-text/80">
-          <Icon size={20} strokeWidth={1.5} />
-        </span>
-        <span className="mono relative rounded-full border border-white/[0.15] bg-black/40 px-2.5 py-1 text-[11px] uppercase tracking-[0.18em] text-faint">
-          {project.demoUrl ? "demo linked" : "public repo"}
-        </span>
-      </div>
-
-      <div className="flex flex-1 flex-col gap-3 border-t border-white/[0.15] p-5">
+      <div className="flex flex-1 flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
-          <h3 className="text-[16px] font-semibold tracking-tight">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.14] bg-white/[0.06] text-text/80">
+              <Icon size={15} strokeWidth={1.7} />
+            </span>
+            <h3 className="min-w-0 truncate text-[16px] font-semibold tracking-tight">
             {path ? (
               <Link href={path} className="pressable -my-1 py-1 transition-colors hover:text-accent-2">
                 {project.title}
@@ -66,9 +59,10 @@ export function ProjectCard({ project }: { project: Project }) {
             ) : (
               project.title
             )}
-          </h3>
-          <span className="mono shrink-0 rounded-full border border-white/[0.15] px-2 py-0.5 text-[11px] uppercase tracking-wider text-faint">
-            github
+            </h3>
+          </div>
+          <span className="mono shrink-0 text-[10px] uppercase tracking-[0.16em] text-faint">
+            {project.demoUrl ? "live" : "source"}
           </span>
         </div>
 
