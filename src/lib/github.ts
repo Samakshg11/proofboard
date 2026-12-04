@@ -85,21 +85,33 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
 // The profile page renders on every request. Cache the (rate-limit costly)
 // GitHub result for a few minutes so a burst of demo visitors does not
 // exhaust the API. Keyed case-insensitively.
-const cache = new Map<string, { data: GitHubProfileData; expires: number }>();
+const cache = new Map<string, { data: GitHubProfileData; expires: number; staleUntil: number }>();
 const inFlight = new Map<string, Promise<GitHubProfileData>>();
 const CACHE_MS = 5 * 60 * 1000;
+const STALE_GRACE_MS = 30 * 60 * 1000;
 
 export async function fetchGitHubProfile(username: string): Promise<GitHubProfileData> {
   const key = username.trim().toLowerCase();
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.data;
+  if (hit && hit.staleUntil > Date.now()) {
+    // Stale-while-revalidate keeps public profiles responsive after the
+    // freshness window. The next request refreshes the data without making
+    // the visitor wait for GitHub.
+    void refreshGitHubProfile(key, username);
+    return hit.data;
+  }
 
+  return refreshGitHubProfile(key, username);
+}
+
+function refreshGitHubProfile(key: string, username: string): Promise<GitHubProfileData> {
   const pending = inFlight.get(key);
   if (pending) return pending;
-
   const request = fetchGitHubProfileUncached(username)
     .then((data) => {
-      cache.set(key, { data, expires: Date.now() + CACHE_MS });
+      const now = Date.now();
+      cache.set(key, { data, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
       return data;
     })
     .finally(() => inFlight.delete(key));
