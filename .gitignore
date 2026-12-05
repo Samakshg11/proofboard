@@ -11,3 +11,6 @@ data/profiles.json
 data/applications.json
 data/views.json
 data/receipts.json
+.vercel
+.env*
+!.env.example
