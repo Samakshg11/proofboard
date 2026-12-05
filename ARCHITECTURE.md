@@ -15,7 +15,7 @@
 | Source of truth | GitHub REST + GraphQL via Octokit; curation stored separately | GraphQL needs a token for the full contribution calendar; REST events are the ~90-day fallback |
 | Store | JSON files locally, Postgres via Prisma when `DATABASE_URL` is set | Works with zero setup; swap later behind same interface |
 | Auth | Signed HttpOnly cookie; GitHub OAuth when configured | Demo login for local testing, real OAuth in production |
-| Caching | ETag + `Cache-Control` on public API, in-memory rate limits | Cheap, stateless; Redis is the next step |
+| Caching | ETag + `Cache-Control`, in-memory hot cache, optional Upstash Redis | Fast locally; Redis adds shared caching and rate limits across instances |
 | AI | Gemini REST API with deterministic offline fallback | Never blocks the core flow |
 | Jobs | BullMQ planned for email digests | Eventual consistency |
 | Observability | `/api/health`, structured logs, Sentry planned | Free tiers cover launch |
@@ -39,13 +39,31 @@
 - No Gemini key: template suggestions.
 - OAuth not configured: demo login locally, read-only browsing otherwise.
 
+## Throughput
+
+Measured on one local instance with 12 concurrent clients, warm cache:
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /api/health` | ~125 requests/sec |
+| `GET /api/profile?username=…` | ~31 requests/sec |
+
+These are development-machine numbers, not a production SLA. The landing page is static and can be served from a CDN. Warm profile reads are CPU/SSR bound; cold reads are bound by GitHub's rate limit.
+
+Hard external ceilings:
+
+- GitHub without a token: **60 requests/hour**; each cold profile costs about four calls, so roughly **15 cold profiles/hour**.
+- GitHub with a token: **5,000 requests/hour**, roughly **1,250 cold profiles/hour**.
+- Redis cache and stale-while-revalidate keep warm traffic off GitHub entirely.
+- Per-IP rate limits are abuse guards, not global throughput: profile 60/min, views 20/min, AI 20/min, applications 30/min.
+- File-backed writes are serialized per file; use `DATABASE_URL` for real write concurrency.
+
 ## What breaks at 10,000 users
 
-1. GitHub rate limit → shared token, queue, Redis cache with TTL
-2. In-memory rate limits → Redis
+1. GitHub rate limit → shared token and longer Redis TTLs
+2. Public profile SSR → CDN-cache the rendered profile or move to ISR
 3. File store → Postgres only
-4. Page load → cached compiled profile + CDN
-5. Email → batched digests
+4. Email → batched digests
 
 ## Interview lines
 
