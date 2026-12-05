@@ -77,6 +77,12 @@ export default function LandingClient() {
         button: "Build your profile",
         secondary: { label: "Explore builders", href: "/explore" },
       }}
+      onGetStarted={() => {
+        if (typeof window !== "undefined") {
+          window.location.assign("/api/demo-login?username=samakshg11");
+        }
+        return true;
+      }}
       operating={{
         title: "Looking for a hiring signal you can trust?",
         text: "ProofBoard gives founders a short, credible path from a profile to the work: live demos, source, activity and the story behind each project.",
