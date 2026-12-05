@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchGitHubProfile } from "@/lib/github";
-import { cachedJson, rateLimit } from "@/lib/http";
+import { cachedJson, distributedRateLimit } from "@/lib/http";
 import { sessionUserFromRequest } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
 import { selectTopN } from "@/lib/transform";
+import { redisDelete, redisGet, redisSet } from "@/lib/redis";
 
 export const runtime = "nodejs";
 
@@ -13,7 +14,7 @@ const RESPONSE_CACHE_MS = 60_000;
 
 export async function GET(request: Request) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
-  if (!rateLimit(`profile:${ip}`, 60)) {
+  if (!(await distributedRateLimit(`profile:${ip}`, 60))) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
@@ -21,6 +22,11 @@ export async function GET(request: Request) {
   const cacheKey = username.toLowerCase();
   const cached = responseCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cachedJson(request, cached.body, 60);
+  const shared = await redisGet<object>(`proofboard:profile:${cacheKey}`);
+  if (shared) {
+    responseCache.set(cacheKey, { body: shared, expires: Date.now() + RESPONSE_CACHE_MS });
+    return cachedJson(request, shared, 60);
+  }
 
   try {
     const [github, saved] = await Promise.all([
@@ -51,6 +57,7 @@ export async function GET(request: Request) {
       warnings: selections.warnings,
     };
     responseCache.set(cacheKey, { body, expires: Date.now() + RESPONSE_CACHE_MS });
+    await redisSet(`proofboard:profile:${cacheKey}`, body, 60);
     return cachedJson(request, body);
   } catch (error) {
     return NextResponse.json(
@@ -84,5 +91,6 @@ export async function POST(request: Request) {
 
   const saved = await saveSavedProfile(user, parsed.data.pinned);
   responseCache.delete(user.trim().toLowerCase());
+  await redisDelete(`proofboard:profile:${user.trim().toLowerCase()}`);
   return NextResponse.json({ ok: true, saved });
 }

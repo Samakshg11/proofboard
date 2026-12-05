@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { redisRateLimit } from "@/lib/redis";
 
 const buckets = new Map<string, { count: number; reset: number }>();
 
@@ -17,6 +18,11 @@ export function rateLimit(key: string, limit = 60, windowMs = 60_000) {
   if (bucket.count >= limit) return false;
   bucket.count += 1;
   return true;
+}
+
+export async function distributedRateLimit(key: string, limit = 60, windowMs = 60_000) {
+  const remote = await redisRateLimit(key, limit, windowMs);
+  return remote ?? rateLimit(key, limit, windowMs);
 }
 
 export function etag(value: string) {

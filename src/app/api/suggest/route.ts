@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { suggestStory } from "@/lib/ai";
-import { rateLimit } from "@/lib/http";
+import { distributedRateLimit } from "@/lib/http";
 import { sessionUserFromRequest } from "@/lib/session";
 
 const schema = z.object({
@@ -13,7 +13,7 @@ const schema = z.object({
 export async function POST(request: Request) {
   const user = sessionUserFromRequest(request);
   if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
-  if (!rateLimit(`ai:${user}`, 20)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  if (!(await distributedRateLimit(`ai:${user}`, 20))) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   const parsed = schema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   const result = await suggestStory({

@@ -3,6 +3,7 @@ import path from "node:path";
 import { Octokit } from "@octokit/rest";
 import { dailyCounts, gridStart, toGrid } from "@/lib/activity";
 import { sortReposByQuality } from "@/lib/transform";
+import { redisGet, redisSet } from "@/lib/redis";
 
 export type GitHubRepo = {
   fullName: string;
@@ -102,6 +103,13 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
     return hit.data;
   }
 
+  const shared = await redisGet<GitHubProfileData>(`proofboard:github:${key}`);
+  if (shared) {
+    const now = Date.now();
+    cache.set(key, { data: shared, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
+    return shared;
+  }
+
   return refreshGitHubProfile(key, username);
 }
 
@@ -112,6 +120,7 @@ function refreshGitHubProfile(key: string, username: string): Promise<GitHubProf
     .then((data) => {
       const now = Date.now();
       cache.set(key, { data, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
+      void redisSet(`proofboard:github:${key}`, data, Math.ceil((CACHE_MS + STALE_GRACE_MS) / 1000));
       return data;
     })
     .finally(() => inFlight.delete(key));
