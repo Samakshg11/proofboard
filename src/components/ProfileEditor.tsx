@@ -20,17 +20,6 @@ type ApiResponse = {
 
 const STORY_LIMIT = 280;
 
-// Readable names for the internal category slugs, so the UI never shows raw keys.
-const CATEGORY_LABEL: Record<string, string> = {
-  fullstack: "Full-stack",
-  "backend/api": "Backend & API",
-  frontend: "Frontend",
-  "data/ml": "Data & ML",
-  "systems/devops": "Systems & DevOps",
-  mobile: "Mobile",
-  other: "General",
-};
-
 export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: string; canEdit: boolean }) {
   const [username, setUsername] = useState(initialUsername);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -81,8 +70,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       setDemoUrls(Object.fromEntries(data.pinned.filter((item) => item.demoUrl).map((item) => [item.fullName, item.demoUrl as string])));
       setShowAllRepos(false);
       setStatus(data.repos.length
-        ? `Found ${data.repos.length} repositories. Start with the focused shortlist below.${data.llmRefined ? " Shortlist refined by AI." : ""}`
-        : "No public repos found. Add a public project on GitHub, then press “Load repos” again.");
+        ? `Found ${data.repos.length} public projects. We highlighted the strongest ones below.`
+        : "No public projects found. Add one on GitHub, then press “Find my projects” again.");
     } catch (error) {
       if (controller.signal.aborted) return;
       setStatus(error instanceof Error ? error.message : "Failed to load");
@@ -107,7 +96,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       return;
     }
     if (selected.length >= 4) {
-      setStatus("Pick at most 4 projects — focus beats volume.");
+      setStatus("You can show up to four projects. Uncheck one to choose a different one.");
       return;
     }
     setSelected([...selected, fullName]);
@@ -128,7 +117,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       }
       return next;
     });
-    setStatus(`Selected the top ${top.length} ranked repos. Edit their stories before saving.`);
+    setStatus(`Selected ${top.length} projects to start. Uncheck any you don’t want, then add a line to each.`);
   }
 
   async function suggest(repo: GitHubRepo) {
@@ -179,7 +168,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   return (
-    <div className="space-y-8 pb-4">
+    <div className="space-y-8 pb-24">
       {!canEdit && (
         <div className="rounded-[20px] border border-white/[0.15] bg-white/[0.07] p-4 text-[16px] text-muted">
           You are browsing in read-only mode.{" "}
@@ -188,12 +177,22 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           <Link href={`/api/demo-login?username=${username}`} className="text-accent hover:underline">open the editor in demo mode</Link>.
         </div>
       )}
-      {editable && (
-        <div className="mono flex items-center gap-2 rounded-full border border-accent/25 bg-accent/[0.07] px-4 py-2 text-[14px] text-accent-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-          Editing as <span className="font-semibold">@{username}</span> — only this profile can be saved.
-        </div>
-      )}
+      <div className="surface p-5">
+        <span className="eyebrow">Your profile in three steps</span>
+        <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+          {[
+            ["01", "Find your work", "Load your public projects from GitHub."],
+            ["02", "Pick up to four", "Choose the projects you want founders to see."],
+            ["03", "Add a line, then save", "One honest sentence is enough. Nothing is public until you save."],
+          ].map(([number, title, body]) => (
+            <li key={number} className="border-t border-white/[0.14] pt-3">
+              <span className="mono text-[12px] text-accent">{number}</span>
+              <p className="mt-1 text-[15px] font-semibold">{title}</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-muted">{body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
       {canEdit && !isOwnProfile && (
         <div className="mono rounded-[20px] border border-amber-400/20 bg-amber-400/[0.05] px-4 py-2.5 text-[14px] text-amber-200/90">
           Browsing <span className="font-semibold">@{username}</span> in read-only mode. Change the username back to
@@ -212,12 +211,12 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
               className="field mt-2"
             />
           </label>
-          <button onClick={load} disabled={loading} aria-label="Load repositories" className="btn btn-ghost pressable">
-            {loading ? <Loader2 size={15} className="animate-spin" /> : "Load repos"}
+          <button onClick={load} disabled={loading} className="btn btn-ghost pressable">
+            {loading ? <Loader2 size={15} className="animate-spin" /> : "Find my projects"}
           </button>
           {editable && (
             <button onClick={quickFill} disabled={loading || repos.length === 0} className="btn btn-ghost pressable">
-              Pin top 4 ranked
+              Select suggestions for me
             </button>
           )}
           <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost pressable">
@@ -228,7 +227,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
       <div className="flex items-center justify-between gap-3">
         <p aria-live="polite" className="mono min-h-4 text-[14px] text-faint">{status}</p>
-        {editable && <span className="mono shrink-0 text-[14px] text-accent">{selected.length}/4 pinned</span>}
+        {editable && <span className="mono shrink-0 text-[14px] text-accent">{selected.length} of 4 selected</span>}
       </div>
 
       {loading && (
@@ -244,65 +243,47 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
       {!loading && loadedOnce && repos.length === 0 && (
         <div className="rounded-[20px] border border-dashed border-white/[0.15] p-10 text-center">
-          <p className="text-[16px] font-medium">No public repositories to show</p>
-          <p className="mt-2 text-[16px] text-muted">Add a public project on GitHub, then press “Load repos” again.</p>
+          <p className="text-[16px] font-medium">No public projects found</p>
+          <p className="mt-2 text-[16px] text-muted">Add a public project on GitHub, then press “Find my projects” again.</p>
         </div>
       )}
 
       {!loading && repos.length > 0 && (
         <section className="surface p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-[16px] font-semibold text-accent">Recommended projects</h2>
-                <span className="label">Shortlist</span>
-              </div>
-              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
-                Only repos that look like shipped work are recommended here — they need a description, topics, or stars.
-                Tutorials, clones and un-described repos are listed under “Other repositories” below. Commits show activity, not quality.
-                The projects you pin are what founders actually see.
-              </p>
-            </div>
-            {editable && selections.length > 0 && (
-              <button onClick={quickFill} disabled={loading} className="btn btn-primary shrink-0">
-                Pin top {Math.min(selections.length, 4)}
-              </button>
-            )}
+          <div>
+            <span className="eyebrow">A good place to start</span>
+            <h2 className="mt-2 text-[18px] font-semibold">These look like your strongest projects</h2>
+            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
+              We looked at public activity and project details. You still choose what appears — nothing here is published until you save.
+            </p>
           </div>
           {selections.length > 0 ? (
-            <ol className="mt-4 space-y-2">
+            <ol className="mt-5 space-y-2">
               {selections.slice(0, 4).map((selection, i) => {
                 const repo = repos.find((item) => item.fullName === selection.repo);
                 if (!repo) return null;
                 const why = selection.llmSummary ?? rankingReasons(repo).join(" · ");
-                const evidence = selection.evidence.slice(0, 3);
                 return (
                   <li key={selection.repo} className="rounded-xl border border-white/[0.13] bg-white/[0.03] px-3.5 py-2.5 text-[15px]">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="mono w-6 shrink-0 font-semibold text-accent">#{i + 1}</span>
-                      <span className="mono font-medium">{repo.name}</span>
-                      <span className="mono rounded-full border border-white/[0.15] px-2 py-0.5 text-[12px] text-faint">
-                        {CATEGORY_LABEL[selection.category] ?? selection.category}
-                      </span>
-                      <span className="mono ml-auto text-[12px] text-faint">
-                        signal <span className="font-semibold text-accent">{selection.score}/100</span>
+                      <span className="mono w-6 shrink-0 font-semibold text-accent">0{i + 1}</span>
+                      <span className="font-medium">{repo.name}</span>
+                      <span className="mono ml-auto rounded-full border border-white/[0.15] px-2 py-0.5 text-[11px] text-faint">
+                        Suggested
                       </span>
                     </div>
-                    <p className="mt-1.5 text-muted">{why}.</p>
-                    {evidence.length > 0 && (
-                      <p className="mono mt-1 text-[13px] text-faint">Why it ranks: {evidence.join(" · ")}</p>
-                    )}
+                    <p className="mt-1 text-[14px] leading-relaxed text-muted">{why}.</p>
                   </li>
                 );
               })}
             </ol>
           ) : (
-            <p className="mono mt-4 rounded-xl border border-dashed border-white/[0.15] p-5 text-[14px] text-faint">
-              No repos look like shipped work yet. Add a description or topics on GitHub, or pin any repo manually below.
+            <p className="mt-5 rounded-xl border border-dashed border-white/[0.15] p-5 text-[14px] text-faint">
+              We couldn’t find obvious standouts. You can still choose any project below.
             </p>
           )}
           <p className="mt-4 text-[14px] text-faint">
-            These are suggestions, not saved picks — tick a repo below and press Save profile to publish it.
+            Tick the projects you want to show. You can change this any time.
           </p>
         </section>
       )}
@@ -317,9 +298,9 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
             <Fragment key={repo.fullName}>
               {i === visibleRecommended.length && visibleOther.length > 0 && (
                 <div className="pt-8">
-                  <h3 className="text-[15px] font-semibold tracking-tight">Other repositories</h3>
+                  <h3 className="text-[15px] font-semibold tracking-tight">More of your repositories</h3>
                   <p className="mt-1 text-[15px] text-muted">
-                    No description, topics or stars — likely learning exercises or clones. Pin them anyway if they are your best work.
+                    These have less public activity. You can still choose them if they are your best work.
                   </p>
                 </div>
               )}
@@ -331,7 +312,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                     onChange={() => toggle(repo.fullName)}
                     disabled={!editable}
                     className="mt-1 h-4 w-4 shrink-0 accent-[#2997ff]"
-                    aria-label={`Pin ${repo.name}`}
+                    aria-label={`Show ${repo.name} on my profile`}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -339,7 +320,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                         {repo.fullName}
                         {isPick && (
                           <span className="mono ml-2 rounded-full border border-accent/35 px-2 py-0.5 text-[12px] text-accent">
-                            TOP PICK #{rank! + 1}
+                            Suggested
                           </span>
                         )}
                       </h3>
@@ -355,7 +336,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                           <textarea
                             value={story}
                             onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value.slice(0, STORY_LIMIT) }))}
-                            placeholder="One line: what problem did this solve, and what did you ship?"
+                            placeholder="One line: what did you ship, and why does it matter?"
                             rows={2}
                             maxLength={STORY_LIMIT}
                             disabled={!editable}
@@ -383,7 +364,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                             disabled={suggesting === repo.fullName}
                             className="pressable -my-2 inline-flex min-h-11 items-center gap-1.5 py-2 text-[15px] text-accent hover:opacity-80 disabled:opacity-50"
                           >
-                            {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Suggest lines
+                            {suggesting === repo.fullName ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} Help me write this line
                           </button>
                         )}
                         {suggestions[repo.fullName]?.map((line, index) => (
@@ -413,17 +394,17 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           aria-expanded={showAllRepos}
         >
           {showAllRepos ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          {showAllRepos ? "Hide extra repositories" : `Show ${hiddenRepoCount} more repositories`}
+          {showAllRepos ? "Show fewer" : `Show all ${ordered.length} repositories`}
         </button>
       )}
 
       {editable && (
         <div className="sticky bottom-4 z-30">
           <div className="slide-up flex items-center justify-between gap-3 rounded-full border border-white/[0.12] bg-black/80 px-4 py-2.5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
-            <span className="mono text-[14px] text-muted">{selected.length}/4 pinned</span>
+            <span className="mono text-[14px] text-muted">{selected.length} of 4 selected</span>
             <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary pressable">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-              {saving ? "Saving…" : "Save profile"}
+              {saving ? "Saving…" : "Save my profile"}
             </button>
           </div>
         </div>

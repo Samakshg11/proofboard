@@ -26,10 +26,10 @@ export default async function Dashboard({
         <div className="relative mx-auto max-w-7xl px-6 pb-24 pt-14">
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
-              <p className="eyebrow">Editor</p>
-              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Build your proof profile</h1>
+              <p className="eyebrow">Your profile</p>
+              <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Build your profile</h1>
               <p className="mt-3 max-w-xl text-[16px] leading-relaxed text-muted">
-                Pick your best repos, add one line about what you shipped, and track the founders you reach.
+                Choose up to four projects, write one honest line for each, and save. We’ll show you the strongest ones first — you decide what founders see.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
