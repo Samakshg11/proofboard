@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertCircle, ArrowRight, ArrowUpRight, Github, Link2, Activity, Share2 } from "lucide-react";
+import { AlertCircle, ArrowRight, ArrowUpRight, Github, Link2, Activity, Share2, Check, ShieldCheck, Layers3, Eye } from "lucide-react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
@@ -34,6 +34,24 @@ const steps = [
   { title: "Connect GitHub", body: "Your public work is read once and ranked by what actually shipped." },
   { title: "Curate four projects", body: "Add one honest line to each. Live links are detected automatically." },
   { title: "Send one link", body: "Share it in an application, a DM, or your résumé header. Track who opens it." },
+];
+
+const proofSignals = [
+  { label: "Live work", title: "Open the product", body: "Every project has a direct path to the thing you actually shipped." },
+  { label: "Activity", title: "See the trail", body: "Commits, pull requests and contribution patterns come from GitHub." },
+  { label: "Context", title: "Understand the work", body: "One honest line explains the problem, the tradeoff and your part in it." },
+];
+
+const proofRows = [
+  ["01", "Project", "proofboard", "live demo"],
+  ["02", "Repository", "one-link", "source linked"],
+  ["03", "Activity", "activity-api", "updated from GitHub"],
+];
+
+const faqs = [
+  ["Do I need to write a portfolio from scratch?", "No. ProofBoard starts with your public GitHub work and gives you a focused editor for the projects worth showing."],
+  ["How many projects should I show?", "Four is the default because a small set of strong projects is easier to open, understand and remember than a repository dump."],
+  ["Can I use it without signing in?", "Yes. The demo opens the editor instantly. Sign in with GitHub when you want to save your own profile."],
 ];
 
 export default async function Home({
@@ -147,6 +165,122 @@ export default async function Home({
           </Reveal>
         </section>
 
+        <section className="relative mx-auto max-w-7xl px-6 pb-24">
+          <Reveal>
+            <div className="grid gap-10 border-y border-white/[0.13] py-16 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20 lg:py-24">
+              <div>
+                <span className="eyebrow">The proof layer</span>
+                <h2 className="mt-4 max-w-lg text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+                  A better way to be evaluated.
+                </h2>
+                <p className="mt-5 max-w-md text-[16px] leading-relaxed text-muted">
+                  Hiring teams do not need another list of technologies. They need a fast route from your name to the work, the decisions and the evidence behind it.
+                </p>
+              </div>
+              <div className="divide-y divide-white/[0.12]">
+                {proofSignals.map((signal, index) => (
+                  <div key={signal.label} className="grid gap-3 py-5 first:pt-0 last:pb-0 sm:grid-cols-[110px_1fr] sm:gap-8">
+                    <span className="mono text-[11px] uppercase tracking-[0.16em] text-accent">{signal.label}</span>
+                    <div>
+                      <h3 className="text-[18px] font-semibold">{signal.title}</h3>
+                      <p className="mt-1 max-w-lg text-[15px] leading-relaxed text-muted">{signal.body}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </Reveal>
+        </section>
+
+        <section className="relative mx-auto max-w-7xl px-6 pb-24">
+          <Reveal>
+            <div className="grid gap-10 lg:grid-cols-[1fr_1.15fr] lg:items-center lg:gap-20">
+              <div>
+                <span className="eyebrow">One profile, fully legible</span>
+                <h2 className="mt-4 max-w-xl text-3xl font-semibold tracking-[-0.04em] sm:text-5xl">
+                  Make the work easy to trust.
+                </h2>
+                <p className="mt-5 max-w-lg text-[16px] leading-relaxed text-muted">
+                  ProofBoard gives a founder the right order: who you are, what you shipped, how it works and whether you keep showing up.
+                </p>
+                <ul className="mt-8 space-y-3">
+                  {["No self-reported skill cloud", "No buried demo links", "No twenty-repository scroll"].map((item) => (
+                    <li key={item} className="flex items-center gap-3 text-[15px] text-muted">
+                      <Check size={15} className="text-accent" /> {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="surface overflow-hidden p-5 sm:p-7">
+                <div className="flex items-center justify-between border-b border-white/[0.12] pb-4">
+                  <span className="eyebrow">What a visitor sees</span>
+                  <span className="mono text-[11px] text-accent">proofboard.app/@you</span>
+                </div>
+                <div className="mt-6 grid gap-5 sm:grid-cols-[0.8fr_1.2fr]">
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-11 w-11 place-items-center rounded-full border border-accent/35 text-sm font-semibold text-accent">YO</span>
+                      <div>
+                        <div className="font-semibold">Your name</div>
+                        <div className="mono text-[12px] text-accent">@username</div>
+                      </div>
+                    </div>
+                    <div className="mt-6 grid grid-cols-2 gap-2">
+                      {[["4", "projects"], ["GitHub", "source"]].map(([value, label]) => (
+                        <div key={label} className="border border-white/[0.1] p-3">
+                          <div className="mono text-sm font-semibold">{value}</div>
+                          <div className="label mt-1 text-[9px]">{label}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="divide-y divide-white/[0.1] border-y border-white/[0.1]">
+                    {proofRows.map(([number, kind, name, state]) => (
+                      <div key={number} className="flex items-center gap-3 py-3">
+                        <span className="mono text-[11px] text-faint">{number}</span>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium">{name}</div>
+                          <div className="mono mt-0.5 text-[10px] text-faint">{kind} · {state}</div>
+                        </div>
+                        <ArrowUpRight size={13} className="ml-auto shrink-0 text-accent" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+
+        <section className="relative mx-auto max-w-7xl px-6 pb-24">
+          <Reveal>
+            <div className="surface overflow-hidden">
+              <div className="grid gap-0 lg:grid-cols-[0.85fr_1.15fr]">
+                <div className="border-b border-white/[0.12] p-6 sm:p-10 lg:border-b-0 lg:border-r">
+                  <span className="eyebrow">Evidence, not decoration</span>
+                  <h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">The details compound.</h2>
+                  <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted">
+                    A profile feels premium when every small decision removes work for the person reading it.
+                  </p>
+                </div>
+                <div className="grid sm:grid-cols-3">
+                  {[
+                    [ShieldCheck, "Verified", "Activity comes from GitHub, not a typed claim."],
+                    [Layers3, "Curated", "Four strong projects beat an endless archive."],
+                    [Eye, "Readable", "The first click gets to the work, not a maze."],
+                  ].map(([Icon, title, body]) => (
+                    <div key={title as string} className="border-b border-white/[0.1] p-6 last:border-b-0 sm:border-b-0 sm:border-r sm:last:border-r-0 sm:p-8">
+                      <span className="grid h-9 w-9 place-items-center border border-white/[0.14] text-accent"><Icon size={16} /></span>
+                      <h3 className="mt-5 font-semibold">{title as string}</h3>
+                      <p className="mt-2 text-[14px] leading-relaxed text-muted">{body as string}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </section>
+
         <section className="relative mx-auto max-w-7xl px-6 pb-20">
           <div className="mx-auto max-w-2xl text-center">
             <span className="eyebrow">How it works</span>
@@ -167,6 +301,28 @@ export default async function Home({
               </li>
             ))}
           </ol>
+        </section>
+
+        <section className="relative mx-auto max-w-7xl px-6 pb-24">
+          <Reveal>
+            <div className="grid gap-10 border-t border-white/[0.13] pt-14 lg:grid-cols-[0.7fr_1.3fr] lg:gap-20">
+              <div>
+                <span className="eyebrow">Questions, answered</span>
+                <h2 className="mt-4 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Less portfolio theatre. More signal.</h2>
+              </div>
+              <div className="divide-y divide-white/[0.12]">
+                {faqs.map(([question, answer]) => (
+                  <details key={question} className="group py-5 first:pt-0 last:pb-0">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-medium">
+                      {question}
+                      <span className="mono text-xl text-accent transition-transform group-open:rotate-45">+</span>
+                    </summary>
+                    <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">{answer}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </Reveal>
         </section>
 
         <section className="relative mx-auto max-w-7xl px-6 pb-24">
