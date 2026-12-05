@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { Reveal } from "@/components/Reveal";
 import { HEATMAP_DAYS } from "@/lib/activity";
+import { LandingMotion } from "@/components/LandingMotion";
 
 const errors: Record<string, string> = {
   "oauth-not-configured": "GitHub sign-in is not configured on this deployment. Use the demo button below to try ProofBoard.",
@@ -67,7 +68,8 @@ export default async function Home({
     <>
       <SiteHeader />
 
-      <main className="relative flex-1 overflow-hidden">
+       <main className="landing-page relative flex-1 overflow-hidden">
+         <LandingMotion />
         <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] page-glow" />
 
         {message && (
@@ -87,14 +89,14 @@ export default async function Home({
               <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
               <span className="mono uppercase tracking-[0.16em]">Proof, not claims</span>
             </div>
-            <h1 className="display-heading fade-up stagger-1 mt-7 max-w-[16ch] font-semibold">
+            <h1 data-hero-title className="display-heading fade-up stagger-1 mt-7 max-w-[16ch] font-semibold">
               Your résumé says you built it.
               <span className="text-sheen mt-1 block">This shows it.</span>
             </h1>
-            <p className="fade-up stagger-2 mt-7 max-w-xl text-[17px] leading-relaxed text-muted sm:text-lg">
+            <p data-hero-copy className="fade-up stagger-2 mt-7 max-w-xl text-[17px] leading-relaxed text-muted sm:text-lg">
               One link that pulls your live apps, real commits and merged PRs from GitHub — so a founder can see what you can build in ten seconds.
             </p>
-            <div className="fade-up stagger-3 mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+            <div data-hero-action className="fade-up stagger-3 mt-9 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
               <Link href={demoEnabled ? "/api/demo-login?username=samakshg11" : "/dashboard"} className="btn btn-primary px-6 py-3 text-sm">
                 Build your proof profile <ArrowRight size={15} />
               </Link>
@@ -105,7 +107,9 @@ export default async function Home({
             <p className="fade-up stagger-3 mt-4 text-[13px] text-faint">No signup needed — the demo opens an editor instantly.</p>
           </div>
 
-          <div className="fade-up stagger-4 proof-specimen">
+          <div data-hero-visual className="fade-up stagger-4 proof-specimen landing-hero-visual">
+            <span data-float-card="one" className="landing-float-card landing-float-card-one">LIVE DEMO <b>01</b></span>
+            <span data-float-card="two" className="landing-float-card landing-float-card-two">GITHUB VERIFIED <b>✓</b></span>
             <div className="flex items-center justify-between border-b border-white/[0.12] pb-4">
               <div>
                 <span className="eyebrow">Public proof profile</span>
@@ -179,7 +183,7 @@ export default async function Home({
               </div>
               <div className="divide-y divide-white/[0.12]">
                 {proofSignals.map((signal, index) => (
-                  <div key={signal.label} className="grid gap-3 py-5 first:pt-0 last:pb-0 sm:grid-cols-[110px_1fr] sm:gap-8">
+                  <div data-scroll-reveal key={signal.label} className="grid gap-3 py-5 first:pt-0 last:pb-0 sm:grid-cols-[110px_1fr] sm:gap-8">
                     <span className="mono text-[11px] uppercase tracking-[0.16em] text-accent">{signal.label}</span>
                     <div>
                       <h3 className="text-[18px] font-semibold">{signal.title}</h3>
@@ -236,7 +240,7 @@ export default async function Home({
                   </div>
                   <div className="divide-y divide-white/[0.1] border-y border-white/[0.1]">
                     {proofRows.map(([number, kind, name, state]) => (
-                      <div key={number} className="flex items-center gap-3 py-3">
+                      <div data-proof-row key={number} className="flex items-center gap-3 py-3">
                         <span className="mono text-[11px] text-faint">{number}</span>
                         <div className="min-w-0">
                           <div className="text-sm font-medium">{name}</div>

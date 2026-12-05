@@ -132,8 +132,51 @@
 
   .proof-row:hover {
     color: var(--color-accent-2);
-    border-color: rgba(41, 151, 255, 0.38);
+    border-color: rgba(155, 123, 47, 0.5);
   }
+
+  .landing-progress {
+    position: fixed;
+    inset: 0 auto auto 0;
+    z-index: 60;
+    width: 100%;
+    height: 2px;
+    transform: scaleX(0);
+    transform-origin: left center;
+    background: var(--color-accent);
+    pointer-events: none;
+  }
+
+  .landing-hero-visual {
+    perspective: 1200px;
+    transform-style: preserve-3d;
+  }
+
+  .landing-float-card {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    border: 1px solid var(--color-line);
+    border-radius: 999px;
+    background: rgba(251, 250, 244, 0.9);
+    padding: 0.55rem 0.75rem;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    box-shadow: 0 18px 32px -24px rgba(18, 62, 61, 0.55);
+    pointer-events: none;
+  }
+
+  .landing-float-card b {
+    color: var(--color-accent);
+    font-weight: 500;
+  }
+
+  .landing-float-card-one { right: -1.25rem; top: 18%; }
+  .landing-float-card-two { bottom: 17%; left: -1.5rem; }
 
   .surface-hover {
     transition:
@@ -500,6 +543,11 @@
   .surface-hover:hover { transform: none; }
   .spotlight:hover::after { opacity: 0; }
   .heat-cell:hover { transform: none; }
+}
+
+@media (max-width: 639px) {
+  .landing-float-card-one { right: 0.5rem; top: 14%; }
+  .landing-float-card-two { bottom: 8%; left: 0.5rem; }
 }
 
 /* Keep animated blurred fields off small / low-power screens. */
