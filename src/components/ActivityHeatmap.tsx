@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { dateForIndex, isFutureDay } from "@/lib/activity";
 import { cn } from "@/lib/utils";
 
-const levels = ["bg-white/[0.045]", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"];
+const levels = ["bg-[color:var(--color-panel-2)]", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"];
 const words = ["No activity", "1–2 contributions", "3–5 contributions", "6–8 contributions", "9+ contributions"];
 
 export function ActivityHeatmap({

@@ -1,20 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #050507;
-  --color-ink-2: #0c0c10;
-  --color-panel: #111116;
-  --color-panel-2: #1e1e25;
-  --color-line: #32323c;
-  --color-line-2: #43434f;
-  --color-text: #f7f7fa;
-  --color-muted: #b6b6bf;
-  --color-faint: #8e8e98;
-  --color-accent: #2997ff;
-  --color-accent-2: #7fbcff;
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter",
-    "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "JetBrains Mono", monospace;
+  --color-ink: #f3f0e7;
+  --color-ink-2: #e9e7dc;
+  --color-panel: #fbfaf4;
+  --color-panel-2: #e3e8df;
+  --color-line: #cbd4c8;
+  --color-line-2: #aebdb3;
+  --color-text: #123e3d;
+  --color-muted: #5e746e;
+  --color-faint: #71847e;
+  --color-accent: #9b7b2f;
+  --color-accent-2: #765d20;
+  --font-sans: "Inter Tight", "Avenir Next", Avenir, "Helvetica Neue", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
@@ -22,14 +21,12 @@
 
   html {
     scroll-behavior: smooth;
-    color-scheme: dark;
-    -webkit-tap-highlight-color: rgba(41, 151, 255, 0.18);
+    color-scheme: light;
+    -webkit-tap-highlight-color: rgba(155, 123, 47, 0.18);
   }
 
   body {
-    background:
-      radial-gradient(1200px 600px at 50% -10%, rgba(255, 255, 255, 0.055), transparent 70%),
-      var(--color-ink);
+    background: var(--color-ink);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-size: 16px;
@@ -46,30 +43,30 @@
   a { color: inherit; text-decoration: none; }
 
   ::selection {
-    background: rgba(41, 151, 255, 0.28);
-    color: #ffffff;
+    background: rgba(155, 123, 47, 0.2);
+    color: var(--color-text);
   }
 
   :focus-visible {
-    outline: 2px solid rgba(41, 151, 255, 0.85);
+    outline: 2px solid rgba(155, 123, 47, 0.9);
     outline-offset: 3px;
     border-radius: 6px;
   }
 
   select option {
-    background-color: #0b0b0d;
-    color: #f5f5f7;
+    background-color: var(--color-panel);
+    color: var(--color-text);
   }
 
   @media (min-width: 640px) {
     ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-track { background: #000; }
+    ::-webkit-scrollbar-track { background: var(--color-ink-2); }
     ::-webkit-scrollbar-thumb {
-      background: #2a2a30;
-      border: 2px solid #000;
+      background: var(--color-line-2);
+      border: 2px solid var(--color-ink-2);
       border-radius: 999px;
     }
-    ::-webkit-scrollbar-thumb:hover { background: #3a3a42; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--color-muted); }
   }
 }
 
@@ -92,27 +89,27 @@
 
   .page-glow {
     background:
-      radial-gradient(900px 460px at 50% -12%, rgba(255, 255, 255, 0.1), transparent 70%),
-      radial-gradient(640px 320px at 86% 0%, rgba(41, 151, 255, 0.1), transparent 74%);
+      radial-gradient(900px 460px at 50% -12%, rgba(255, 255, 255, 0.7), transparent 70%),
+      radial-gradient(640px 320px at 86% 0%, rgba(163, 183, 155, 0.32), transparent 74%);
   }
 
   /* ---------- surfaces ---------- */
 
   .surface {
     position: relative;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 16px;
-    background: #0f0f14;
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    background: var(--color-panel);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 24px 48px -40px rgba(0, 0, 0, 0.9);
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 26px 54px -42px rgba(18, 62, 61, 0.32);
   }
 
   .proof-specimen {
     position: relative;
     overflow: hidden;
-    border-top: 1px solid rgba(255, 255, 255, 0.2);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    border-top: 1px solid var(--color-text);
+    border-bottom: 1px solid var(--color-line);
     padding: 1.35rem 0 1.1rem;
   }
 
@@ -148,10 +145,10 @@
 
   .surface-hover:hover {
     transform: translateY(-3px);
-    border-color: rgba(255, 255, 255, 0.2);
+    border-color: var(--color-accent);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.07),
-      0 34px 64px -42px rgba(0, 0, 0, 0.95);
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      0 34px 64px -42px rgba(18, 62, 61, 0.28);
   }
 
   .top-sheen::before {
@@ -160,7 +157,7 @@
     inset: 0 0 auto 0;
     height: 1px;
     border-radius: 16px 16px 0 0;
-    background: rgba(255, 255, 255, 0.18);
+    background: var(--color-accent);
   }
 
   /* ---------- type helpers ---------- */
@@ -236,22 +233,23 @@
   .pressable:active { transform: scale(0.96); }
 
   .btn-primary {
-    background: linear-gradient(180deg, #ffffff, #e8e8ec);
-    color: #08080a;
+    background: var(--color-text);
+    color: var(--color-ink);
     font-weight: 600;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      0 10px 24px -16px rgba(255, 255, 255, 0.45);
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 10px 24px -16px rgba(18, 62, 61, 0.5);
   }
 
   .btn-primary:hover {
-    background: #ffffff;
+    background: var(--color-accent);
+    color: #fffdf7;
     transform: translateY(-1px);
   }
 
   .btn-ghost {
-    border-color: rgba(255, 255, 255, 0.14);
-    background: rgba(255, 255, 255, 0.055);
+    border-color: var(--color-text);
+    background: transparent;
     color: var(--color-text);
   }
 
@@ -262,15 +260,15 @@
   }
 
   .btn-ghost:hover {
-    border-color: rgba(255, 255, 255, 0.24);
-    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--color-accent);
+    background: rgba(155, 123, 47, 0.1);
   }
 
   .field {
     width: 100%;
     border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--color-line);
+    background: rgba(255, 255, 255, 0.5);
     padding: 0.72rem 0.9rem;
     font-size: 1rem;
     line-height: 1.45;
@@ -284,17 +282,17 @@
 
   .field::placeholder { color: var(--color-faint); }
 
-  .field:hover:not(:disabled) { border-color: rgba(255, 255, 255, 0.16); }
+  .field:hover:not(:disabled) { border-color: var(--color-accent); }
 
   .field:focus {
-    border-color: rgba(41, 151, 255, 0.7);
-    background: rgba(255, 255, 255, 0.05);
-    box-shadow: 0 0 0 3px rgba(41, 151, 255, 0.18);
+    border-color: var(--color-accent);
+    background: #fffdf7;
+    box-shadow: 0 0 0 3px rgba(155, 123, 47, 0.16);
   }
 
   .field:disabled { opacity: 0.55; }
 
-  .hairline { border-color: rgba(255, 255, 255, 0.08); }
+  .hairline { border-color: var(--color-line); }
 
   /* ---------- motion ---------- */
 
@@ -385,11 +383,11 @@
   .text-sheen {
     background-image: linear-gradient(
       100deg,
-      #ffffff 16%,
-      rgba(255, 255, 255, 0.52) 34%,
-      #ffffff 50%,
-      rgba(255, 255, 255, 0.52) 68%,
-      #ffffff 86%
+      var(--color-text) 16%,
+      rgba(18, 62, 61, 0.52) 34%,
+      var(--color-accent) 50%,
+      rgba(18, 62, 61, 0.52) 68%,
+      var(--color-text) 86%
     );
     background-size: 260% 100%;
     -webkit-background-clip: text;
@@ -488,6 +486,14 @@
   from { transform: translate3d(0, 3%, 0) scale(0.98); }
   to { transform: translate3d(-4%, -4%, 0) scale(1.1); }
 }
+
+/* Existing route markup uses Tailwind's white/black utility families. Keep
+   those utilities inside the shared paper-and-ink system instead of allowing
+   one dark component to reintroduce the old theme. */
+[class*="text-white"] { color: var(--color-text) !important; }
+[class*="border-white"] { border-color: var(--color-line) !important; }
+[class*="bg-white"] { background-color: rgba(255, 255, 255, 0.52) !important; }
+[class*="bg-black"] { background-color: var(--color-text) !important; }
 
 /* Touch has no hover: never leave a lifted or glowing state stuck after a tap. */
 @media (hover: none) {
