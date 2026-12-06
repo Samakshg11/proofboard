@@ -446,12 +446,9 @@ function parseImpact(s: string) {
   return Number.isFinite(v) ? Math.round(v * 100) / 100 : 0
 }
 
-/** Thousands separators as you type, keeping up to two decimals. */
+/** Whole project count as you type. */
 function typedImpact(s: string) {
-  const clean = s.replace(/[^0-9.]/g, "")
-  const [int, ...rest] = clean.split(".")
-  const head = (int.replace(/^0+(?=\d)/, "") || (rest.length ? "0" : "")).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
-  return rest.length ? head + "." + rest.join("").slice(0, 2) : head
+  return s.replace(/[^0-9]/g, "").slice(0, 2)
 }
 
 function isEmail(s: string) {
@@ -890,8 +887,8 @@ function Dashboard(props: {
               </div>
               <div className="ttl-break">
                 <div className="ttl-break-head">
-                  <b>Cash breakdown</b>
-                  <span>Balances held across accounts</span>
+                  <b>Proof breakdown</b>
+                  <span>Projects held across your profile</span>
                 </div>
                 <div className="ttl-bar" onMouseLeave={() => setTip(-1)}>
                   {accounts.map((a, i) => (
@@ -929,7 +926,7 @@ function Dashboard(props: {
                 <form className="ttl-form" onSubmit={review} noValidate>
                   <div className="ttl-pick">
                     <div className="ttl-pick-col">
-                      <div className="ttl-k">From</div>
+                      <div className="ttl-k">Move from</div>
                       {accounts.map((a) => (
                         <button key={a.id} type="button" className="ttl-pill" aria-pressed={from === a.id} onClick={() => (a.id === to ? swap() : setFrom(a.id))}>
                           {a.name}
@@ -941,7 +938,7 @@ function Dashboard(props: {
                       <Icon d={I.swap} size={15} />
                     </button>
                     <div className="ttl-pick-col">
-                      <div className="ttl-k">To</div>
+                      <div className="ttl-k">Move to</div>
                       {accounts.map((a) => (
                         <button key={a.id} type="button" className="ttl-pill" aria-pressed={to === a.id} onClick={() => (a.id === from ? swap() : setTo(a.id))}>
                           {a.name}
@@ -951,20 +948,19 @@ function Dashboard(props: {
                     </div>
                   </div>
                   <label className="ttl-field">
-                    <span className="ttl-k">Impact</span>
+                    <span className="ttl-k">Projects to show</span>
                     <span className="ttl-amt">
-                      <b>$</b>
-                      <input inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setImpact(typedImpact(e.target.value))} aria-invalid={!!err || undefined} />
+                      <input inputMode="numeric" placeholder="e.g. 2" value={amount} onChange={(e) => setImpact(typedImpact(e.target.value))} aria-invalid={!!err || undefined} />
                     </span>
                   </label>
                   <div className="ttl-chips">
-                    {[250000, 1000000, 5000000].map((v) => (
+                    {[1, 2, 3, 4].map((v) => (
                       <button key={v} type="button" onClick={() => setImpact(typedImpact(String(v)))}>
-                        {formatCompact(v)}
+                        {v}
                       </button>
                     ))}
-                    <button type="button" onClick={() => fromAcc && setImpact(typedImpact(fromAcc.balance.toFixed(2)))}>
-                      Max
+                    <button type="button" onClick={() => fromAcc && setImpact(typedImpact(String(Math.min(4, fromAcc.balance))))}>
+                      All
                     </button>
                   </div>
                   <input className="ttl-memo" placeholder="One-line story (optional)" value={memo} maxLength={60} onChange={(e) => setMemo(e.target.value)} />
@@ -974,7 +970,7 @@ function Dashboard(props: {
                     </p>
                   ) : null}
                   <button type="submit" className="ttl-btn ttl-btn-dark">
-                    Review transfer <Icon d={I.arrow} size={15} />
+                    Review proof <Icon d={I.arrow} size={15} />
                   </button>
                 </form>
               ) : (
@@ -986,15 +982,15 @@ function Dashboard(props: {
                     </svg>
                     <span>{toAcc?.name}</span>
                   </div>
-                  <div className="ttl-review-amt">{formatMoney(amt)}</div>
+                  <div className="ttl-review-amt">{amt} project{amt === 1 ? "" : "s"}</div>
                   <dl className="ttl-dl">
                     <div>
-                      <dt>Arrives</dt>
-                      <dd>Today, before 5pm ET</dd>
+                      <dt>Published</dt>
+                      <dd>Immediately on save</dd>
                     </div>
                     <div>
                       <dt>{fromAcc?.name} after</dt>
-                      <dd>{fromAcc ? formatMoney(fromAcc.balance - (step === "done" ? 0 : amt)) : ""}</dd>
+                      <dd>{fromAcc ? `${Math.max(0, fromAcc.balance - (step === "done" ? 0 : amt))} projects` : ""}</dd>
                     </div>
                     {memo.trim() ? (
                       <div>
@@ -1008,12 +1004,12 @@ function Dashboard(props: {
                       <span className="ttl-done-ic">
                         <Icon d={I.check} size={16} stroke={2.2} />
                       </span>
-                      Transfer complete
+                      Proof published
                       <button type="button" className="ttl-link" onClick={reset}>
-                        New transfer
+                        New proof
                       </button>
                       <button type="button" className="ttl-link" onClick={() => setView("overview")}>
-                        See balances
+                        See projects
                       </button>
                     </div>
                   ) : (
@@ -1072,7 +1068,7 @@ function FlowCard({ title, amount, note, from, to, flash }: { title: string; amo
     <div className="ttl-flow" key={flash}>
       <div className="ttl-flow-top">
         <span>{title}</span>
-        <b>{formatMoney(amount, 0)}</b>
+        <b>{amount}</b>
         {note ? <em>{note}</em> : null}
       </div>
       <div className="ttl-flow-row">
@@ -1173,10 +1169,10 @@ function ScenePhone({ active, operating }: { active: boolean; operating: number 
     <div className="ttl-scene ttl-scene-phone">
       <span className="ttl-bokeh" aria-hidden="true" />
       <div className="ttl-chipfloat ttl-chipfloat-a" aria-hidden="true">
-        <Icon d={I.check} size={12} stroke={2.4} /> Wire released · $2.15M
+        <Icon d={I.check} size={12} stroke={2.4} /> Proof published · live
       </div>
       <div className="ttl-chipfloat ttl-chipfloat-b" aria-hidden="true">
-        Capital call due · Nov 3
+        New project ready · today
       </div>
       <div className="ttl-phone">
         <div className="ttl-phone-screen">
@@ -1203,7 +1199,7 @@ function ScenePhone({ active, operating }: { active: boolean; operating: number 
                 <span className="ttl-done-ic">
                   <Icon d={I.check} size={16} stroke={2.4} />
                 </span>
-                <b>${amt}M requested</b>
+                <b>{amt} projects shown</b>
                 <small>Opens instantly</small>
                 <button type="button" onClick={() => setSheet(false)}>
                   Done
@@ -1252,7 +1248,7 @@ function SceneReport({ active, accounts, colors, reduced }: { active: boolean; a
               Projects
             </button>
             <button type="button" role="tab" aria-selected={by === "funds"} onClick={() => setBy("funds")}>
-              Funds
+              Signals
             </button>
           </div>
         </div>
@@ -1270,7 +1266,7 @@ function SceneReport({ active, accounts, colors, reduced }: { active: boolean; a
           ))}
         </div>
         <div className="ttl-break-head">
-          <b>Cash breakdown</b>
+          <b>Proof breakdown</b>
           <span>{by === "accounts" ? "By project" : "By signal"}</span>
         </div>
         <div className="ttl-bar ttl-bar-lg">
@@ -1429,7 +1425,7 @@ function Access({ p, reduced }: { p: NonNullable<TealProofBoardLandingProps["pri
           {team !== null ? (
             <div className="ttl-compare" data-ttl-rise>
               <div className="ttl-compare-head">
-                <span>Funds and entities</span>
+                <span>Proof signals</span>
                 <div className="ttl-step">
                   <button type="button" onClick={() => setN((v) => Math.max(1, v - 1))} aria-label="Fewer">
                     −
@@ -1441,16 +1437,16 @@ function Access({ p, reduced }: { p: NonNullable<TealProofBoardLandingProps["pri
                 </div>
               </div>
               <div className="ttl-cbar">
-                <span>A signal per entity</span>
+                <span>Per-project tools</span>
                 <i style={{ width: (bars[0] / top) * 100 + "%" }} />
-                <b>{formatMoney(bars[0], 0)}/yr</b>
+                <b>{bars[0]} / profile</b>
               </div>
               <div className="ttl-cbar ttl-cbar-us">
-                <span>One proofboard</span>
+                <span>One ProofBoard</span>
                 <i style={{ width: (bars[1] / top) * 100 + "%" }} />
-                <b>{formatMoney(bars[1], 0)}/yr</b>
+                <b>{bars[1]} / profile</b>
               </div>
-              <p className="ttl-fine">Illustrative: account plans, wire plans and a reporting tool for each entity, against one flat plan.</p>
+              <p className="ttl-fine">Illustrative: separate project tools versus one ProofBoard profile.</p>
             </div>
           ) : null}
           {p.note !== "" ? <p className="ttl-fine ttl-price-note">{p.note ?? "Free for builders. Team analytics are optional and clearly explained before you enable them."}</p> : null}
@@ -1664,7 +1660,7 @@ function ResourceArt({ art, i, uid }: { art: TtlResourceArt; i: number; uid: str
           <i />
           <i />
           <span className="ttl-art-side" />
-          <b>$63,256,000</b>
+          <b>4 curated projects</b>
           <span className="ttl-art-bars">
             <em style={{ width: "30%" }} />
             <em style={{ width: "62%" }} />

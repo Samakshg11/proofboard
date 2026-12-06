@@ -169,14 +169,6 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
   return (
     <div className="space-y-8 pb-24">
-      {!canEdit && (
-        <div className="rounded-[20px] border border-white/[0.15] bg-white/[0.07] p-4 text-[16px] text-muted">
-          You are browsing in read-only mode.{" "}
-          <Link href="/api/auth/github" className="text-accent hover:underline">Sign in with GitHub</Link> to edit your own profile.
-          {" "}For this demo:{" "}
-          <Link href={`/api/demo-login?username=${username}`} className="text-accent hover:underline">open the editor in demo mode</Link>.
-        </div>
-      )}
       <div className="surface p-5">
         <span className="eyebrow">Your profile in three steps</span>
         <ol className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -193,12 +185,6 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           ))}
         </ol>
       </div>
-      {canEdit && !isOwnProfile && (
-        <div className="mono rounded-[20px] border border-amber-400/20 bg-amber-400/[0.05] px-4 py-2.5 text-[14px] text-amber-200/90">
-          Browsing <span className="font-semibold">@{username}</span> in read-only mode. Change the username back to
-          <button onClick={() => setUsername(initialUsername)} className="ml-1 underline">@{initialUsername}</button> to edit yours.
-        </div>
-      )}
 
       <div className="surface p-5">
         <div className="flex flex-wrap items-end gap-3">
@@ -208,6 +194,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
               value={username}
               onChange={(event) => setUsername(event.target.value)}
               aria-label="GitHub username"
+              spellCheck={false}
               className="field mt-2"
             />
           </label>
