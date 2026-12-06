@@ -18,7 +18,7 @@ export default function LandingClient() {
       hero={{
         title: "Your *résumé* says you built it.\nThis *shows* it.",
         text: "Connect GitHub, curate four projects and share one link that shows your live work, real commits and merged pull requests.",
-        primary: { label: "Build your profile", href: "/api/demo-login?username=samakshg11" },
+        primary: { label: "Build your profile", href: "/api/auth/github" },
         secondary: { label: "See a live example", href: "/profile/samakshg11" },
       }}
       benefits={{
@@ -79,7 +79,7 @@ export default function LandingClient() {
       }}
       onGetStarted={() => {
         if (typeof window !== "undefined") {
-          window.location.assign("/api/demo-login?username=samakshg11");
+          window.location.assign("/api/auth/github");
         }
         return true;
       }}
@@ -99,7 +99,7 @@ export default function LandingClient() {
       }}
       footer={{
         columns: [
-          { title: "Build your profile", links: [{ label: "Editor", href: "/dashboard" }, { label: "Demo", href: "/api/demo-login?username=samakshg11" }] },
+          { title: "Build your profile", links: [{ label: "Editor", href: "/dashboard" }, { label: "Sign in", href: "/api/auth/github" }] },
           { title: "Product", links: [{ label: "Overview", href: "/" }, { label: "Proof", href: "#features" }, { label: "Activity", href: "#evidence" }, { label: "Explore", href: "/explore" }] },
           { title: "For founders", links: [{ label: "Profile views", href: "/dashboard" }, { label: "Live demos", href: "#features" }, { label: "Proof profiles", href: "/explore" }] },
           { title: "For builders", links: [{ label: "Editor", href: "/dashboard" }, { label: "Projects", href: "#features" }, { label: "Analytics", href: "/dashboard" }] },

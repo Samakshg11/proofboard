@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   response.cookies.set(SESSION_COOKIE, signSession(username), {
     httpOnly: true,
     sameSite: "lax",
-    secure: false,
+    secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
