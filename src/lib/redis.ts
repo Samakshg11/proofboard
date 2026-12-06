@@ -1,13 +1,38 @@
 import { Redis } from "@upstash/redis";
 
-const url = process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
 
-// Redis is optional so local development and self-hosted installs keep working.
-const client = url && token ? new Redis({ url, token }) : null;
+// Redis is optional. A bad URL or token must never take the application down:
+// we disable Redis and keep using the local hot cache instead.
+let client: Redis | null = null;
+let status: "disabled" | "configured" | "invalid" = "disabled";
+
+if (url && token) {
+  if (!/^https:\/\//i.test(url)) {
+    status = "invalid";
+    if (process.env.NODE_ENV !== "production") {
+      console.warn("[redis] Ignoring UPSTASH_REDIS_REST_URL: expected an https:// REST URL.");
+    }
+  } else {
+    try {
+      client = new Redis({ url, token });
+      status = "configured";
+    } catch {
+      status = "invalid";
+      if (process.env.NODE_ENV !== "production") {
+        console.warn("[redis] Could not initialise Upstash client; using local cache.");
+      }
+    }
+  }
+}
 
 export function redisEnabled() {
   return Boolean(client);
+}
+
+export function redisStatus() {
+  return status;
 }
 
 export async function redisGet<T>(key: string): Promise<T | null> {
