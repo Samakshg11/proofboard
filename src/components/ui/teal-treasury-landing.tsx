@@ -2666,7 +2666,7 @@ const TTL_CSS = `
 /* narrow */
 @media (max-width:1080px){
 .ttl-float{right:24px}
-.ttl-float-2{left:24px}
+.ttl-float-2{left:24px;right:auto}
 .ttl-foot-grid{grid-template-columns:repeat(3,1fr)}
 .ttl-foot-grid > .ttl-brand{grid-column:1 / -1}
 }
