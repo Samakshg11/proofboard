@@ -2211,8 +2211,8 @@ const TTL_CSS = `
 .ttl-sentinel{position:absolute;top:0;left:0;width:1px;height:24px;pointer-events:none}
 .ttl-wrap{width:100%;max-width:1440px;margin:0 auto;padding:0 32px;position:relative}
 .ttl-gold{color:var(--ttl-gold)}
-.ttl-h1{font-size:clamp(43px,7.3vw,93px);line-height:1;letter-spacing:-.04em;font-weight:400;text-align:center}
-.ttl-h2{font-size:clamp(31px,4.5vw,53px);line-height:1.04;letter-spacing:-.035em;font-weight:400}
+.ttl-h1{font-size:clamp(42px,7.2vw,92px);line-height:1;letter-spacing:-.04em;font-weight:400;text-align:center}
+.ttl-h2{font-size:clamp(30px,4.4vw,52px);line-height:1.04;letter-spacing:-.035em;font-weight:400}
 .ttl-h3{font-size:17.9px;line-height:1.25;letter-spacing:-.01em;font-weight:500}
 .ttl-k{font-size:11.1px;letter-spacing:.06em;text-transform:uppercase;color:var(--ttl-muted)}
 .ttl-fine{font-size:12px;line-height:1.5;color:var(--ttl-muted)}
@@ -2239,7 +2239,7 @@ const TTL_CSS = `
 .ttl-nav-in{max-width:1440px;margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:28px;position:relative}
 .ttl-brand{display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:16.1px;letter-spacing:-.02em}
 .ttl-nav-links{display:flex;align-items:center;gap:6px;flex:1}
-.ttl-nav-link{display:inline-flex;align-items:center;gap:4px;padding:8px 10px;border-radius:8px;font-size:14.1px;color:var(--ttl-ink);opacity:.82;transition:opacity .2s,background-color .2s}
+.ttl-nav-link{display:inline-flex;align-items:center;gap:4px;padding:8px 10px;border-radius:8px;font-size:14px;color:var(--ttl-ink);opacity:.82;transition:opacity .2s,background-color .2s}
 .ttl-nav-link:hover,.ttl-nav-link[aria-expanded="true"]{opacity:1;background:color-mix(in srgb,var(--ttl-ink) 5%,transparent)}
 .ttl-caret{transition:transform .3s}
 .ttl-nav-link[aria-expanded="true"] .ttl-caret{transform:rotate(180deg)}
@@ -2309,7 +2309,7 @@ const TTL_CSS = `
 @keyframes ttl-in{from{opacity:0;transform:translateY(10px);filter:blur(4px)}}
 .ttl-ov-head{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}
 .ttl-ov-head .ttl-k{margin-top:14px}
-.ttl-total{font-size:clamp(27px,3.5vw,40px);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
+.ttl-total{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
 .ttl-delta{font-size:12px;color:var(--ttl-muted);margin-top:4px}
 .ttl-delta span{color:var(--ttl-good);font-weight:500}
 .ttl-spark{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:1;max-width:320px}
