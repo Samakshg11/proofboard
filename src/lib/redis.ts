@@ -35,6 +35,16 @@ export function redisStatus() {
   return status;
 }
 
+export async function redisPing(): Promise<boolean> {
+  if (!client) return false;
+  try {
+    const result = await client.ping();
+    return String(result).toUpperCase() === "PONG";
+  } catch {
+    return false;
+  }
+}
+
 export async function redisGet<T>(key: string): Promise<T | null> {
   if (!client) return null;
   try {

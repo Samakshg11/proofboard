@@ -1,4 +1,4 @@
-import { redisEnabled, redisStatus } from "@/lib/redis";
+import { redisEnabled, redisPing, redisStatus } from "@/lib/redis";
 
 export const runtime = "nodejs";
 
@@ -9,7 +9,7 @@ export async function GET() {
     github: process.env.GITHUB_TOKEN ? "authenticated" : "unauthenticated",
     oauth: process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET ? "configured" : "disabled",
     redis: redisEnabled()
-      ? "configured"
+      ? (await redisPing()) ? "connected" : "error"
       : redisStatus() === "invalid"
         ? "invalid-config"
         : "local-memory",
