@@ -2268,7 +2268,7 @@ const TTL_CSS = `
 .ttl-device{transform-origin:50% 100%;will-change:transform}
 .ttl-device-bezel{border-radius:22px;padding:10px;background:linear-gradient(160deg,#1b1f22,#0b0d0e);box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 50px 100px -40px rgba(16,41,45,.55),0 20px 40px -30px rgba(16,41,45,.4)}
 .ttl-floats{position:absolute;inset:0;z-index:3;pointer-events:none}
-.ttl-float{position:absolute;right:24px;top:-24px}
+.ttl-float{position:absolute;right:64px;top:-24px}
 .ttl-float-2{right:auto;top:auto;left:24px;bottom:20px}
 .ttl-float-2 .ttl-flow{width:300px}
 .ttl-float-in{will-change:transform}
@@ -2665,7 +2665,7 @@ const TTL_CSS = `
 
 /* narrow */
 @media (max-width:1080px){
-.ttl-float{right:24px}
+.ttl-float{right:64px}
 .ttl-float-2{left:24px;right:auto}
 .ttl-foot-grid{grid-template-columns:repeat(3,1fr)}
 .ttl-foot-grid > .ttl-brand{grid-column:1 / -1}
