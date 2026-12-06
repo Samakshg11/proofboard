@@ -2660,8 +2660,8 @@ const TTL_CSS = `
 .ttl-social a{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--ttl-rule);color:var(--ttl-ink);transition:background-color .2s,color .2s}
 .ttl-social a:hover{background:var(--ttl-ink);color:var(--ttl-page)}
 .ttl-legal{font-size:11px;line-height:1.6;color:var(--ttl-muted);margin-top:18px;max-width:1100px}
-.ttl-bigmark{display:flex;justify-content:center;margin-top:40px;font-size:clamp(89px,20.6vw,308px);line-height:.78;letter-spacing:-.06em;font-weight:500;color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--ttl-ink) 22%,transparent);overflow:hidden;padding-top:.06em;user-select:none}
-.ttl-bigmark span{display:inline-block;color:color-mix(in srgb,var(--ttl-gold) 55%,transparent)}
+.ttl-bigmark{display:flex;justify-content:center;margin-top:40px;font-size:clamp(48px,10vw,140px);line-height:.9;letter-spacing:-.05em;font-weight:500;color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--ttl-ink) 28%,transparent);overflow:hidden;padding-top:.04em;user-select:none}
+.ttl-bigmark span{display:inline-block;color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--ttl-gold) 48%,transparent)}
 
 /* narrow */
 @media (max-width:1080px){

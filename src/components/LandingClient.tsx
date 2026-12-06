@@ -105,7 +105,7 @@ export default function LandingClient() {
           { title: "For builders", links: [{ label: "Editor", href: "/dashboard" }, { label: "Projects", href: "#features" }, { label: "Analytics", href: "/dashboard" }] },
           { title: "Resources", links: [{ label: "Blog", href: "#resources" }, { label: "Help center", href: "#faq" }, { label: "Source", href: "https://github.com/Samakshg11/proofboard" }] },
         ],
-        legal: "ProofBoard is a product demo. Project names, counts and stories shown here are illustrative. Connect GitHub to see your own public proof.",
+        legal: "ProofBoard is a product demo and this page is a template. Nothing here is an offer, endorsement or guarantee of work. Project names, counts and stories are illustrative; connect GitHub to see your own public proof.",
       }}
     />
   );
