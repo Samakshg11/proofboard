@@ -1,11 +1,28 @@
+import { prisma } from "@/lib/db";
 import { redisEnabled, redisPing, redisStatus } from "@/lib/redis";
 
 export const runtime = "nodejs";
 
 export async function GET() {
+  let database = process.env.DATABASE_URL ? "configured" : "not-configured";
+  if (process.env.DATABASE_URL) {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      try {
+        await prisma.user.findFirst({ select: { id: true } });
+        database = "connected";
+      } catch {
+        database = "schema-missing";
+      }
+    } catch {
+      database = "error";
+    }
+  }
+
   return Response.json({
     status: "ok",
     store: process.env.DATABASE_URL ? "postgres" : "json",
+    database,
     github: process.env.GITHUB_TOKEN ? "authenticated" : "unauthenticated",
     oauth: process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET ? "configured" : "disabled",
     redis: redisEnabled()
