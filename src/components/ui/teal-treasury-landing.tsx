@@ -2270,14 +2270,14 @@ const TTL_CSS = `
 .ttl-floats{position:absolute;inset:0;z-index:3;pointer-events:none}
 .ttl-float{position:absolute;right:64px;top:-24px}
 .ttl-float-2{right:auto;top:auto;left:24px;bottom:20px}
-.ttl-float-2 .ttl-flow{width:300px}
+.ttl-float-2 .ttl-flow{width:320px}
 .ttl-float-in{will-change:transform}
-.ttl-flow{pointer-events:auto;width:300px;padding:12px;border-radius:12px;background:var(--ttl-deep);color:var(--ttl-deep-ink);box-shadow:0 24px 50px -24px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.06);animation:ttl-flash .9s cubic-bezier(.2,.8,.2,1)}
+.ttl-flow{pointer-events:auto;width:320px;padding:12px;border-radius:12px;background:var(--ttl-deep);color:var(--ttl-deep-ink);box-shadow:0 24px 50px -24px rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.06);animation:ttl-flash .9s cubic-bezier(.2,.8,.2,1)}
 .ttl-flow-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px;color:var(--ttl-deep-muted);margin-bottom:10px}
 .ttl-flow-top b{color:var(--ttl-deep-ink);font-weight:500;font-variant-numeric:tabular-nums}
 .ttl-flow-top em{font-style:normal;color:var(--ttl-gold)}
 .ttl-flow-row{display:flex;align-items:center;gap:8px}
-.ttl-flow-chip{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.07);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl-flow-chip{display:inline-flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.07);font-size:11px;white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
 .ttl-flow-chip i{width:16px;height:16px;border-radius:5px;background:var(--ttl-gold);flex:none}
 .ttl-flow-chip-b i{background:var(--ttl-lilac)}
 .ttl-flow-arrow{color:var(--ttl-deep-muted)}
@@ -2318,14 +2318,14 @@ const TTL_CSS = `
 .ttl-seg button{padding:4px 10px;border-radius:6px;font-size:12.5px;color:var(--ttl-muted);transition:background-color .25s,color .25s,box-shadow .25s}
 .ttl-seg button[aria-selected="true"]{background:var(--ttl-paper);color:var(--ttl-ink);box-shadow:0 1px 2px rgba(16,41,45,.12)}
 .ttl-accs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:18px}
-.ttl-acc{display:flex;flex-direction:column;gap:3px;text-align:left;padding:12px;border-radius:10px;border:1px solid var(--ttl-rule);background:var(--ttl-paper);transition:border-color .25s,transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,opacity .3s}
+.ttl-acc{display:flex;flex-direction:column;gap:3px;text-align:left;min-height:92px;padding:12px;border-radius:10px;border:1px solid var(--ttl-rule);background:var(--ttl-paper);transition:border-color .25s,transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s,opacity .3s}
 .ttl-acc:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--ttl-ink) 25%,transparent);box-shadow:0 14px 26px -18px rgba(16,41,45,.4)}
 .ttl-acc[data-on]{border-color:var(--ttl-gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--ttl-gold) 18%,transparent)}
 .ttl-acc[data-dim]{opacity:.5}
 .ttl-acc-top{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--ttl-muted)}
 .ttl-acc-top i{width:8px;height:8px;border-radius:3px}
-.ttl-acc-go{margin-left:auto;opacity:0;transform:translateX(-4px);transition:opacity .25s,transform .25s}
-.ttl-acc:hover .ttl-acc-go{opacity:1;transform:none}
+.ttl-acc-go{margin-left:auto;opacity:.75;transform:none;transition:opacity .25s,transform .25s}
+.ttl-acc:hover .ttl-acc-go{opacity:1;transform:translateX(2px)}
 .ttl-acc-bal{font-size:16.2px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .ttl-acc-kind{font-size:12px;color:var(--ttl-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ttl-recent{margin-top:16px;display:flex;flex-direction:column}
@@ -2724,7 +2724,7 @@ const TTL_CSS = `
 .ttl-cbar{grid-template-columns:96px 1fr 88px;gap:8px}
 .ttl-foot-grid{grid-template-columns:1fr 1fr}
 .ttl-foot-bar{flex-direction:column;align-items:flex-start}
-.ttl-flow{width:min(300px,calc(100vw - 48px))}
+.ttl-flow{width:min(320px,calc(100vw - 48px))}
 .ttl-device-wrap{padding:0 12px;margin-top:44px}
 .ttl-device-bezel{padding:6px;border-radius:16px}
 }
