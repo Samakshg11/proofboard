@@ -189,7 +189,7 @@ export default async function ProfilePage({ params }: Props) {
             <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-muted">
               Commits, pull requests and reviews. Hover a day for the exact count.
             </p>
-            <div className="mt-6"><ActivityHeatmap days={github.heatmap} counts={github.heatmapCounts} /></div>
+            <div className="mt-6"><ActivityHeatmap days={github.heatmap} counts={github.heatmapCounts} total={github.contributions} /></div>
           </section>
           </Reveal>
         </div>

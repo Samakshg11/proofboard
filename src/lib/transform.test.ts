@@ -192,6 +192,6 @@ describe("computeStats", () => {
       repos: [repo("a"), repo("b")],
     } as GitHubProfileData;
     const projects = [toProject(repo("a", "https://a.dev"), undefined, 0), toProject(repo("b"), undefined, 1)];
-    expect(computeStats(github, projects)).toEqual({ activeDays: 2, mergedPrs: 3, liveDemos: 1, repos: 2 });
+    expect(computeStats(github, projects)).toEqual({ activeDays: 2, mergedPrs: 3, liveDemos: 1, contributions: 0, repos: 2 });
   });
 });

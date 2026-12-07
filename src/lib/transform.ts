@@ -316,7 +316,8 @@ export function computeStats(github: GitHubProfileData, projects: Project[]) {
     activeDays: github.heatmap.filter((day) => day > 0).length,
     mergedPrs: github.mergedPrs,
     liveDemos: projects.filter((project) => project.demoUrl).length,
-    // The repo list is capped by pagination; GitHub's own count is the real total.
+    contributions: github.contributions ?? github.heatmapCounts?.reduce((sum, count) => sum + count, 0) ?? 0,
+    // GitHub's own count is the real total; the list now fetches every repo.
     repos: github.publicRepoCount ?? github.repos.length,
   };
 }

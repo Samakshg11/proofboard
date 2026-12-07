@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Octokit } from "@octokit/rest";
-import { dailyCounts, gridStart, toGrid } from "@/lib/activity";
+import { dailyCounts, toGrid } from "@/lib/activity";
 import { sortReposByQuality } from "@/lib/transform";
 import { redisGet, redisSet } from "@/lib/redis";
 
@@ -32,6 +32,8 @@ export type GitHubProfileData = {
   heatmap: number[];
   // Exact daily counts behind the bucketed `heatmap`, for precise tooltips.
   heatmapCounts?: number[];
+  // GitHub's own 365-day contribution total, so the number matches the profile.
+  contributions?: number;
   fetchedAt: string;
   source: "live" | "snapshot";
 };
@@ -75,6 +77,11 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
       mergedPrs: typeof raw.mergedPrs === "number" ? raw.mergedPrs : 0,
       heatmap: Array.isArray(raw.heatmap) ? raw.heatmap : [],
       heatmapCounts: Array.isArray(raw.heatmapCounts) ? raw.heatmapCounts : undefined,
+      contributions: typeof raw.contributions === "number"
+        ? raw.contributions
+        : Array.isArray(raw.heatmapCounts)
+          ? raw.heatmapCounts.reduce((sum, count) => sum + count, 0)
+          : undefined,
       fetchedAt: raw.fetchedAt ?? new Date(0).toISOString(),
       source: "snapshot",
     };
@@ -86,6 +93,7 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
 // The profile page renders on every request. Cache the (rate-limit costly)
 // GitHub result for a few minutes so a burst of demo visitors does not
 // exhaust the API. Keyed case-insensitively.
+const CACHE_VERSION = "v2";
 const cache = new Map<string, { data: GitHubProfileData; expires: number; staleUntil: number }>();
 const inFlight = new Map<string, Promise<GitHubProfileData>>();
 const CACHE_MS = 5 * 60 * 1000;
@@ -103,7 +111,7 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
     return hit.data;
   }
 
-  const shared = await redisGet<GitHubProfileData>(`proofboard:github:${key}`);
+  const shared = await redisGet<GitHubProfileData>(`proofboard:github:${CACHE_VERSION}:${key}`);
   if (shared) {
     const now = Date.now();
     cache.set(key, { data: shared, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
@@ -120,7 +128,7 @@ function refreshGitHubProfile(key: string, username: string): Promise<GitHubProf
     .then((data) => {
       const now = Date.now();
       cache.set(key, { data, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
-      void redisSet(`proofboard:github:${key}`, data, Math.ceil((CACHE_MS + STALE_GRACE_MS) / 1000));
+      void redisSet(`proofboard:github:${CACHE_VERSION}:${key}`, data, Math.ceil((CACHE_MS + STALE_GRACE_MS) / 1000));
       return data;
     })
     .finally(() => inFlight.delete(key));
@@ -135,13 +143,13 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
   // cost the slowest call instead of the sum of every call.
   const [userResult, reposResult, prResult, activityResult] = await Promise.allSettled([
     octokit.rest.users.getByUsername({ username }),
-    octokit.rest.repos.listForUser({
+    octokit.paginate(octokit.rest.repos.listForUser, {
       username,
       sort: "updated" as const,
-      per_page: 30,
+      per_page: 100,
       type: "owner" as const,
     }),
-    octokit.rest.search.issuesAndPullRequests({
+    octokit.request("GET /search/issues", {
       q: `is:pr is:merged author:${username}`,
       per_page: 1,
     }),
@@ -158,7 +166,7 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
   // Forks are kept in the list (not dropped silently) — the selector rejects
   // forks with too few commits attributed to the user.
   const repos: GitHubRepo[] = reposResult.status === "fulfilled"
-    ? reposResult.value.data.map((repo) => ({
+    ? reposResult.value.map((repo) => ({
         fullName: repo.full_name,
         name: repo.name,
         description: repo.description,
@@ -176,9 +184,9 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
 
   const mergedPrs = prResult.status === "fulfilled" ? prResult.value.data.total_count : 0;
 
-  const { heatmap, counts, commits } = activityResult.status === "fulfilled"
+  const { heatmap, counts, commits, total } = activityResult.status === "fulfilled"
     ? activityResult.value
-    : { heatmap: [] as number[], counts: [] as number[], commits: {} as Record<string, number> };
+    : { heatmap: [] as number[], counts: [] as number[], commits: {} as Record<string, number>, total: undefined as number | undefined };
   for (const repo of repos) {
     repo.commits = commits[repo.fullName.toLowerCase()] ?? 0;
   }
@@ -195,6 +203,7 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
     repos: sortedRepos,
     heatmap,
     heatmapCounts: counts,
+    contributions: total ?? counts.reduce((sum, count) => sum + count, 0),
     fetchedAt: new Date().toISOString(),
     source: "live",
   };
@@ -204,6 +213,7 @@ type ContributionDay = { date: string; contributionCount: number };
 type ContributionsResponse = {
   user: {
     contributionsCollection: {
+      totalContributions: number;
       contributionCalendar: {
         weeks: { contributionDays: ContributionDay[] }[];
       };
@@ -218,9 +228,10 @@ type ContributionsResponse = {
 };
 
 const CONTRIBUTIONS_QUERY = `
-  query($login: String!, $from: DateTime!, $to: DateTime!, $fromYear: DateTime!) {
+  query($login: String!, $to: DateTime!, $fromYear: DateTime!) {
     user(login: $login) {
-      contributionsCollection(from: $from, to: $to) {
+      contributionsCollection(from: $fromYear, to: $to) {
+        totalContributions
         contributionCalendar {
           weeks {
             contributionDays { date contributionCount }
@@ -237,7 +248,7 @@ const CONTRIBUTIONS_QUERY = `
   }
 `;
 
-type Activity = { heatmap: number[]; counts: number[]; commits: Record<string, number> };
+type Activity = { heatmap: number[]; counts: number[]; commits: Record<string, number>; total?: number };
 
 async function buildActivity(
   octokit: Octokit,
@@ -248,11 +259,11 @@ async function buildActivity(
     try {
       const data = await octokit.graphql<ContributionsResponse>(CONTRIBUTIONS_QUERY, {
         login: username,
-        from: gridStart().toISOString(),
         fromYear: new Date(Date.now() - 365 * 86_400_000).toISOString(),
         to: new Date().toISOString(),
       });
       const counts = new Map<string, number>();
+      const total = data.user?.contributionsCollection.totalContributions;
       for (const week of data.user?.contributionsCollection.contributionCalendar.weeks ?? []) {
         for (const day of week.contributionDays) {
           counts.set(day.date, day.contributionCount);
@@ -263,7 +274,7 @@ async function buildActivity(
         commits[entry.repository.nameWithOwner.toLowerCase()] = entry.contributions.totalCount;
       }
       const daily = dailyCounts(counts);
-      return { heatmap: toGrid(daily), counts: daily, commits };
+      return { heatmap: toGrid(daily), counts: daily, commits, total };
     } catch (error) {
       if (process.env.NODE_ENV !== "production") console.warn("[github] GraphQL failed, using events:", error instanceof Error ? error.message.slice(0, 300) : error);
       // Fall through to public events.

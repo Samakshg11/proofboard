@@ -8,15 +8,17 @@ const words = ["No activity", "1–2 contributions", "3–5 contributions", "6�
 export function ActivityHeatmap({
   days,
   counts,
+  total: totalProp,
   label = "GitHub activity, last 12 months",
 }: {
   days: number[];
   counts?: number[];
+  total?: number;
   label?: string;
 }) {
   // Exact counts are optional: older snapshots only have the bucketed levels.
   const exactCounts = counts && counts.length === days.length ? counts : undefined;
-  const total = exactCounts?.reduce((sum, count) => sum + count, 0);
+  const total = totalProp ?? exactCounts?.reduce((sum, count) => sum + count, 0);
   const weeks = Math.ceil(days.length / 7);
 
   if (!days.length || days.every((day) => day === 0)) {

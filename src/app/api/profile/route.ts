@@ -10,6 +10,7 @@ import { redisDelete, redisGet, redisSet } from "@/lib/redis";
 export const runtime = "nodejs";
 
 const responseCache = new Map<string, { body: object; expires: number }>();
+const CACHE_VERSION = "v2";
 const RESPONSE_CACHE_MS = 60_000;
 
 export async function GET(request: Request) {
@@ -22,7 +23,7 @@ export async function GET(request: Request) {
   const cacheKey = username.toLowerCase();
   const cached = responseCache.get(cacheKey);
   if (cached && cached.expires > Date.now()) return cachedJson(request, cached.body, 60);
-  const shared = await redisGet<object>(`proofboard:profile:${cacheKey}`);
+  const shared = await redisGet<object>(`proofboard:profile:${CACHE_VERSION}:${cacheKey}`);
   if (shared) {
     responseCache.set(cacheKey, { body: shared, expires: Date.now() + RESPONSE_CACHE_MS });
     return cachedJson(request, shared, 60);
@@ -49,6 +50,7 @@ export async function GET(request: Request) {
       mergedPrs: github.mergedPrs,
       heatmap: github.heatmap,
       heatmapCounts: github.heatmapCounts,
+      contributions: github.contributions,
       source: github.source,
       pinned: saved?.pinned ?? [],
       selections,
@@ -57,7 +59,7 @@ export async function GET(request: Request) {
       warnings: selections.warnings,
     };
     responseCache.set(cacheKey, { body, expires: Date.now() + RESPONSE_CACHE_MS });
-    await redisSet(`proofboard:profile:${cacheKey}`, body, 60);
+    await redisSet(`proofboard:profile:${CACHE_VERSION}:${cacheKey}`, body, 60);
     return cachedJson(request, body);
   } catch (error) {
     return NextResponse.json(

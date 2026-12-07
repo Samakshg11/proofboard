@@ -40,6 +40,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const isOwnProfile = username.trim().toLowerCase() === initialUsername.trim().toLowerCase();
   const editable = canEdit && isOwnProfile;
   const { recommended, other } = partitionRepos(repos);
+  const suggestedRepos = recommended.slice(0, 4);
   const ordered = [...recommended, ...other];
   const visibleRecommended = showAllRepos
     ? recommended
@@ -103,11 +104,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   function quickFill() {
-    const top = selections.length
-      ? selections
-          .map((selection) => repos.find((repo) => repo.fullName === selection.repo))
-          .filter((repo): repo is GitHubRepo => Boolean(repo))
-      : recommended.slice(0, 4);
+    const top = suggestedRepos;
     if (!top.length) return;
     setSelected(top.map((repo) => repo.fullName));
     setStories((current) => {
@@ -239,19 +236,17 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         <section className="surface p-5">
           <div>
             <span className="eyebrow">A good place to start</span>
-            <h2 className="mt-2 text-[18px] font-semibold">These look like your strongest projects</h2>
+            <h2 className="mt-2 text-[18px] font-semibold">Start with these projects</h2>
             <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
-              We looked at public activity and project details. You still choose what appears — nothing here is published until you save.
+              Based on public GitHub details. You choose the final four; nothing is published until you save.
             </p>
           </div>
-          {selections.length > 0 ? (
+          {suggestedRepos.length > 0 ? (
             <ol className="mt-5 space-y-2">
-              {selections.slice(0, 4).map((selection, i) => {
-                const repo = repos.find((item) => item.fullName === selection.repo);
-                if (!repo) return null;
-                const why = selection.llmSummary ?? rankingReasons(repo).join(" · ");
+              {suggestedRepos.map((repo, i) => {
+                const why = rankingReasons(repo).join(" · ");
                 return (
-                  <li key={selection.repo} className="rounded-xl border border-white/[0.13] bg-white/[0.03] px-3.5 py-2.5 text-[15px]">
+                  <li key={repo.fullName} className="rounded-xl border border-white/[0.13] bg-white/[0.03] px-3.5 py-2.5 text-[15px]">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="mono w-6 shrink-0 font-semibold text-accent">0{i + 1}</span>
                       <span className="font-medium">{repo.name}</span>

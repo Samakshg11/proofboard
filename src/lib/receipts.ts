@@ -127,7 +127,7 @@ async function fetchReceipts(
   const octokit = new Octokit({ auth: process.env.GITHUB_TOKEN || undefined });
 
   // One search covers the merged list — cheap and rate-limit friendly.
-  const search = await octokit.rest.search.issuesAndPullRequests({
+  const search = await octokit.request("GET /search/issues", {
     q: `repo:${owner}/${repo} is:pr is:merged author:${username}`,
     sort: "updated",
     order: "desc",
