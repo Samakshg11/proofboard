@@ -2036,6 +2036,7 @@ export default function TealProofBoardLanding({
       {features && featItems.length ? (
         <section className="ttl-sec ttl-feats" data-sec="features">
           <div className="ttl-wrap">
+            <h2 className="ttl-sr-only">{features.label ?? "How it works"}</h2>
             <div className="ttl-label ttl-feat-label">{features.label ?? "Features"}</div>
             <div className="ttl-feat-grid">
               <div className="ttl-stage-col">
