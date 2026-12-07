@@ -282,7 +282,8 @@ async function buildActivity(
       const daily = dailyCounts(counts);
       return { heatmap: toGrid(daily), counts: daily, commits, total, source: "graphql" };
     } catch (error) {
-      if (process.env.NODE_ENV !== "production") console.warn("[github] GraphQL failed, using events:", error instanceof Error ? error.message.slice(0, 300) : error);
+      const detail = error instanceof Error ? error.message.slice(0, 300) : String(error);
+      console.error("[github] GraphQL failed, using events:", detail);
       // Fall through to public events.
     }
   }
