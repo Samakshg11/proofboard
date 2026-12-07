@@ -215,6 +215,7 @@ type ContributionsResponse = {
     contributionsCollection: {
       totalContributions: number;
       contributionCalendar: {
+        totalContributions: number;
         weeks: { contributionDays: ContributionDay[] }[];
       };
     };
@@ -263,7 +264,8 @@ async function buildActivity(
         to: new Date().toISOString(),
       });
       const counts = new Map<string, number>();
-      const total = data.user?.contributionsCollection.totalContributions;
+      const total = data.user?.contributionsCollection.contributionCalendar.totalContributions
+        ?? data.user?.contributionsCollection.totalContributions;
       for (const week of data.user?.contributionsCollection.contributionCalendar.weeks ?? []) {
         for (const day of week.contributionDays) {
           counts.set(day.date, day.contributionCount);
