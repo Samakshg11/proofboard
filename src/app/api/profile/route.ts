@@ -51,6 +51,7 @@ export async function GET(request: Request) {
       heatmap: github.heatmap,
       heatmapCounts: github.heatmapCounts,
       contributions: github.contributions,
+      activitySource: github.activitySource,
       source: github.source,
       pinned: saved?.pinned ?? [],
       selections,

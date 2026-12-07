@@ -145,7 +145,11 @@ export default async function ProfilePage({ params }: Props) {
 
           <div className="mono mt-4 flex flex-wrap items-center gap-2 text-[13px] text-faint">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
-            {github.source === "live" ? "Public activity pulled from GitHub" : "Offline snapshot"}
+            {github.activitySource === "events"
+              ? "Public events, last 90 days"
+              : github.source === "live"
+                ? "Public activity pulled from GitHub"
+                : "Offline snapshot"}
             <span className="text-white/15">·</span>
             {new Date(github.fetchedAt).toLocaleString()}
           </div>
@@ -187,9 +191,16 @@ export default async function ProfilePage({ params }: Props) {
               <span className="label">Last 12 months</span>
             </div>
             <p className="mt-1 max-w-xl text-[15px] leading-relaxed text-muted">
-              Commits, pull requests and reviews. Hover a day for the exact count.
+              {github.activitySource === "events"
+                ? "GitHub's full contribution API is unavailable, so this shows recent public push events instead. Hover a day for the exact count."
+                : "Commits, pull requests and reviews. Hover a day for the exact count."}
             </p>
-            <div className="mt-6"><ActivityHeatmap days={github.heatmap} counts={github.heatmapCounts} total={github.contributions} /></div>
+            <div className="mt-6"><ActivityHeatmap
+              days={github.heatmap}
+              counts={github.heatmapCounts}
+              total={github.contributions}
+              label={github.activitySource === "events" ? "Public push events, last 90 days" : "Public GitHub activity, last 12 months"}
+            /></div>
           </section>
           </Reveal>
         </div>

@@ -34,6 +34,7 @@ export type GitHubProfileData = {
   heatmapCounts?: number[];
   // GitHub's own 365-day contribution total, so the number matches the profile.
   contributions?: number;
+  activitySource?: "graphql" | "events";
   fetchedAt: string;
   source: "live" | "snapshot";
 };
@@ -82,6 +83,7 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
         : Array.isArray(raw.heatmapCounts)
           ? raw.heatmapCounts.reduce((sum, count) => sum + count, 0)
           : undefined,
+      activitySource: raw.activitySource === "events" || raw.activitySource === "graphql" ? raw.activitySource : undefined,
       fetchedAt: raw.fetchedAt ?? new Date(0).toISOString(),
       source: "snapshot",
     };
@@ -184,9 +186,9 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
 
   const mergedPrs = prResult.status === "fulfilled" ? prResult.value.data.total_count : 0;
 
-  const { heatmap, counts, commits, total } = activityResult.status === "fulfilled"
+  const { heatmap, counts, commits, total, source: activitySource } = activityResult.status === "fulfilled"
     ? activityResult.value
-    : { heatmap: [] as number[], counts: [] as number[], commits: {} as Record<string, number>, total: undefined as number | undefined };
+    : { heatmap: [] as number[], counts: [] as number[], commits: {} as Record<string, number>, total: undefined as number | undefined, source: "events" as const };
   for (const repo of repos) {
     repo.commits = commits[repo.fullName.toLowerCase()] ?? 0;
   }
@@ -204,6 +206,7 @@ async function fetchGitHubProfileUncached(username: string): Promise<GitHubProfi
     heatmap,
     heatmapCounts: counts,
     contributions: total ?? counts.reduce((sum, count) => sum + count, 0),
+    activitySource,
     fetchedAt: new Date().toISOString(),
     source: "live",
   };
@@ -250,7 +253,7 @@ const CONTRIBUTIONS_QUERY = `
   }
 `;
 
-type Activity = { heatmap: number[]; counts: number[]; commits: Record<string, number>; total?: number };
+type Activity = { heatmap: number[]; counts: number[]; commits: Record<string, number>; total?: number; source: "graphql" | "events" };
 
 async function buildActivity(
   octokit: Octokit,
@@ -277,7 +280,7 @@ async function buildActivity(
         commits[entry.repository.nameWithOwner.toLowerCase()] = entry.contributions.totalCount;
       }
       const daily = dailyCounts(counts);
-      return { heatmap: toGrid(daily), counts: daily, commits, total };
+      return { heatmap: toGrid(daily), counts: daily, commits, total, source: "graphql" };
     } catch (error) {
       if (process.env.NODE_ENV !== "production") console.warn("[github] GraphQL failed, using events:", error instanceof Error ? error.message.slice(0, 300) : error);
       // Fall through to public events.
@@ -311,5 +314,5 @@ async function buildActivity(
   }
 
   const daily = dailyCounts(counts);
-  return { heatmap: toGrid(daily), counts: daily, commits };
+  return { heatmap: toGrid(daily), counts: daily, commits, source: "events" };
 }
