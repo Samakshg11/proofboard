@@ -7,13 +7,8 @@ export async function GET() {
   let database = process.env.DATABASE_URL ? "configured" : "not-configured";
   if (process.env.DATABASE_URL) {
     try {
-      await prisma.$queryRaw`SELECT 1`;
-      try {
-        await prisma.user.findFirst({ select: { id: true } });
-        database = "connected";
-      } catch {
-        database = "schema-missing";
-      }
+      await prisma.user.findFirst({ select: { id: true } });
+      database = "connected";
     } catch (error) {
       database = "error";
       console.error("[health] database check failed:", error instanceof Error ? error.message.slice(0, 300) : String(error));
