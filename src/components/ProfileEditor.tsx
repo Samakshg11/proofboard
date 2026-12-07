@@ -282,7 +282,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                 <div className="pt-8">
                   <h3 className="text-[15px] font-semibold tracking-tight">More of your repositories</h3>
                   <p className="mt-1 text-[15px] text-muted">
-                    These have less public activity. You can still choose them if they are your best work.
+                    Forks and repositories with less public activity live here. You can still choose them manually if they genuinely represent your work.
                   </p>
                 </div>
               )}

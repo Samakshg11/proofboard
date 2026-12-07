@@ -60,9 +60,13 @@ export function isProjectLike(repo: GitHubRepo): boolean {
 }
 
 export function partitionRepos(repos: GitHubRepo[]): { recommended: GitHubRepo[]; other: GitHubRepo[] } {
+  // A fork is not original shipped work, so it must never be presented as a
+  // suggested project. Archived repos get the same treatment. The user can
+  // still pick them manually from the "More" list if they genuinely matter.
+  const eligible = (repo: GitHubRepo) => !repo.fork && !repo.archived && isProjectLike(repo);
   return {
-    recommended: repos.filter(isProjectLike),
-    other: repos.filter((repo) => !isProjectLike(repo)),
+    recommended: repos.filter(eligible),
+    other: repos.filter((repo) => !eligible(repo)),
   };
 }
 

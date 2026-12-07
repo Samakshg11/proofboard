@@ -67,6 +67,14 @@ describe("partitionRepos", () => {
     expect(split.other.map((item) => item.name)).toEqual(["react-learning"]);
   });
 
+  it("never recommends forks as shipped work", () => {
+    const fork = { ...repo("univibecode", "https://univibecode.dev"), fork: true, stars: 1, topics: ["python"] };
+    const original = repo("proofboard", "https://proofboard.dev");
+    const split = partitionRepos([fork, original]);
+    expect(split.recommended.map((item) => item.name)).toEqual(["proofboard"]);
+    expect(split.other.map((item) => item.name)).toEqual(["univibecode"]);
+  });
+
   it("excludes clones and learning exercises by name", () => {
     expect(isProjectLike({ ...repo("youtube-clone"), description: "A youtube clone", topics: ["react"] } as GitHubRepo)).toBe(false);
     expect(isProjectLike({ ...repo("react-learning"), description: null, topics: [] } as GitHubRepo)).toBe(false);
