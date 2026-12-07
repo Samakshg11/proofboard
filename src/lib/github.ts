@@ -95,7 +95,7 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
 // The profile page renders on every request. Cache the (rate-limit costly)
 // GitHub result for a few minutes so a burst of demo visitors does not
 // exhaust the API. Keyed case-insensitively.
-const CACHE_VERSION = "v3";
+const CACHE_VERSION = "v4";
 const cache = new Map<string, { data: GitHubProfileData; expires: number; staleUntil: number }>();
 const inFlight = new Map<string, Promise<GitHubProfileData>>();
 const CACHE_MS = 5 * 60 * 1000;
