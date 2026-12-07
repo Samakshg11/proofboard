@@ -146,7 +146,7 @@ const PALETTES = {
     page: "#f5f4ee",
     paper: "#ffffff",
     ink: "#10292d",
-    muted: "#66726f",
+    muted: "#55635f",
     rule: "#e2e0d6",
     deep: "#0c2f35",
     deepInk: "#eef2ec",
@@ -1954,7 +1954,7 @@ export default function TealProofBoardLanding({
   } as React.CSSProperties
 
   return (
-    <div ref={rootRef} className={"ttl-root" + (className ? " " + className : "")} style={style} data-sec="top">
+    <div ref={rootRef} role="main" className={"ttl-root" + (className ? " " + className : "")} style={style} data-sec="top">
       <style>{TTL_CSS}</style>
       <span ref={sentinelRef} className="ttl-sentinel" aria-hidden="true" />
       {nav ? <Nav brand={brand} logo={logo} nav={nav} go={go} scrolled={scrolled} /> : null}
@@ -2195,6 +2195,7 @@ function StatTile({ s, reduced }: { s: TtlStat; reduced: boolean }) {
 }
 
 const TTL_CSS = `
+.ttl-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .ttl-root{--ttl-sans:"Inter Tight","Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;position:relative;min-height:var(--ttl-h);background:var(--ttl-page);color:var(--ttl-ink);font-family:var(--ttl-sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:clip;isolation:isolate}
 .ttl-root *,.ttl-root *::before,.ttl-root *::after{box-sizing:border-box}
 .ttl-root :where(button){font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -2256,7 +2257,7 @@ const TTL_CSS = `
 /* hero */
 .ttl-hero{position:relative;padding:72px 0 0}
 .ttl-hero-glow{position:absolute;left:50%;top:260px;width:min(1100px,120vw);height:640px;transform:translateX(-50%);background:radial-gradient(closest-side,color-mix(in srgb,var(--ttl-lilac) 70%,transparent),transparent 72%);opacity:.65;pointer-events:none;z-index:-1}
-.ttl-hero-grid{position:absolute;inset:0 0 auto 0;height:560px;background-image:linear-gradient(var(--ttl-rule) 1px,transparent 1px),linear-gradient(90deg,var(--ttl-rule) 1px,transparent 1px);background-size:64px 64px;background-position:center -1px;-webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 0%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 60% 70% at 50% 0%,#000 30%,transparent 75%);opacity:.55;pointer-events:none;z-index:-1}
+.ttl-hero-grid{position:absolute;inset:0 0 auto 0;height:560px;background:radial-gradient(ellipse 60% 70% at 50% 0%,color-mix(in srgb,var(--ttl-lilac) 24%,transparent),transparent 72%);pointer-events:none;z-index:-1}
 .ttl-hero-head{display:flex;flex-direction:column;align-items:center;text-align:center}
 .ttl-hero-text{max-width:560px;margin-top:22px;font-size:17px;color:var(--ttl-muted)}
 .ttl-hero-ctas{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap;justify-content:center}
@@ -2377,7 +2378,7 @@ const TTL_CSS = `
 .ttl-row{display:flex;gap:8px}
 .ttl-row .ttl-btn{height:40px}
 .ttl-done{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-weight:500}
-.ttl-done-ic{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ttl-good);color:#fff;animation:ttl-pop .5s cubic-bezier(.3,1.6,.5,1)}
+.ttl-done-ic{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ttl-good);color:#fff;animation:ttl-pop .5s cubic-bezier(.22,1,.36,1)}
 @keyframes ttl-pop{from{transform:scale(.3);opacity:0}}
 .ttl-act{display:flex;flex-direction:column;min-height:0;flex:1}
 .ttl-act-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
@@ -2441,7 +2442,7 @@ const TTL_CSS = `
 .ttl-setup-list button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border-radius:10px;border:1px solid var(--ttl-rule);font-size:13px;text-align:left;transition:border-color .35s,background-color .35s}
 .ttl-setup-list button[data-on]{border-color:color-mix(in srgb,var(--ttl-good) 35%,transparent);background:color-mix(in srgb,var(--ttl-good) 5%,var(--ttl-paper))}
 .ttl-setup-ic{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--ttl-page);color:var(--ttl-gold);flex:none}
-.ttl-tick{margin-left:auto;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ttl-rule);color:transparent;transition:background-color .3s,border-color .3s,color .3s,transform .45s cubic-bezier(.3,1.6,.5,1)}
+.ttl-tick{margin-left:auto;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--ttl-rule);color:transparent;transition:background-color .3s,border-color .3s,color .3s,transform .45s cubic-bezier(.22,1,.36,1)}
 .ttl-setup-list button[data-on] .ttl-tick{background:var(--ttl-good);border-color:var(--ttl-good);color:#fff;transform:scale(1.08)}
 .ttl-setup-list button[data-last]{border-style:dashed}
 .ttl-setup-foot{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:11.5px;color:var(--ttl-muted);font-variant-numeric:tabular-nums}
@@ -2657,7 +2658,7 @@ const TTL_CSS = `
 .ttl-social a:hover{background:var(--ttl-ink);color:var(--ttl-page)}
 .ttl-legal{font-size:11px;line-height:1.6;color:var(--ttl-muted);margin-top:18px;max-width:980px}
 .ttl-bigmark{display:flex;justify-content:center;margin-top:40px;font-size:clamp(80px,19vw,280px);line-height:.78;letter-spacing:-.06em;font-weight:500;color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--ttl-ink) 22%,transparent);overflow:hidden;padding-top:.06em;user-select:none}
-.ttl-bigmark span{display:inline-block;background:linear-gradient(180deg,color-mix(in srgb,var(--ttl-gold) 30%,transparent),transparent 85%);-webkit-background-clip:text;background-clip:text}
+.ttl-bigmark span{display:inline-block;color:transparent;-webkit-text-stroke:1px color-mix(in srgb,var(--ttl-gold) 30%,transparent)}
 
 /* narrow */
 @media (max-width:1080px){
