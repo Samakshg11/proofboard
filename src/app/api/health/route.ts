@@ -14,8 +14,9 @@ export async function GET() {
       } catch {
         database = "schema-missing";
       }
-    } catch {
+    } catch (error) {
       database = "error";
+      console.error("[health] database check failed:", error instanceof Error ? error.message.slice(0, 300) : String(error));
     }
   }
 
