@@ -2530,7 +2530,7 @@ const TTL_CSS = `
 
 /* pricing */
 .ttl-price{background:var(--ttl-deep);color:var(--ttl-deep-ink);overflow:hidden}
-.ttl-price .ttl-label{color:#d8c98f;color:var(--ttl-gold)}
+.ttl-price .ttl-label{color:#d8c98f}
 .ttl-price-glow{position:absolute;right:-20%;top:-30%;width:900px;height:900px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--ttl-gold) 22%,transparent),transparent);pointer-events:none;animation:ttl-drift 16s ease-in-out infinite alternate}
 .ttl-price-big{font-size:clamp(44px,6vw,76px);font-weight:400;letter-spacing:-.045em;line-height:1;color:var(--ttl-deep-muted)}
 .ttl-price-big span{color:var(--ttl-deep-ink)}
