@@ -70,7 +70,6 @@ export function ActivityHeatmap({
               <span
                 key={index}
                 title={`${date}: ${detail}`}
-                aria-label={`${date}: ${detail}`}
                 style={{ "--i": Math.min(index, 80) } as CSSProperties}
                 className={cn(
                   "h-3 w-3 rounded-[3px] transition-[box-shadow,transform] duration-150",

@@ -151,7 +151,7 @@ const PALETTES = {
     deep: "#0c2f35",
     deepInk: "#eef2ec",
     deepMuted: "#93aaa6",
-    gold: "#8c7b33",
+    gold: "#75672d",
     lilac: "#cdc8f6",
     lilacInk: "#1e1a44",
     accent: "#0f3238",
@@ -1961,6 +1961,7 @@ export default function TealProofBoardLanding({
 
       {/* hero */}
       <section className="ttl-hero" data-sec="dashboard">
+        <h2 className="ttl-sr-only">Your proof profile</h2>
         <span className="ttl-hero-glow" aria-hidden="true" />
         <span className="ttl-hero-grid" aria-hidden="true" />
         {h ? (
