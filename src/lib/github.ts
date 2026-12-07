@@ -95,7 +95,7 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
 // The profile page renders on every request. Cache the (rate-limit costly)
 // GitHub result for a few minutes so a burst of demo visitors does not
 // exhaust the API. Keyed case-insensitively.
-const CACHE_VERSION = "v5";
+const CACHE_VERSION = "v6";
 const cache = new Map<string, { data: GitHubProfileData; expires: number; staleUntil: number }>();
 const inFlight = new Map<string, Promise<GitHubProfileData>>();
 const CACHE_MS = 5 * 60 * 1000;
@@ -216,7 +216,6 @@ type ContributionDay = { date: string; contributionCount: number };
 type ContributionsResponse = {
   user: {
     contributionsCollection: {
-      totalContributions: number;
       contributionCalendar: {
         totalContributions: number;
         weeks: { contributionDays: ContributionDay[] }[];
@@ -235,7 +234,6 @@ const CONTRIBUTIONS_QUERY = `
   query($login: String!, $to: DateTime!, $fromYear: DateTime!) {
     user(login: $login) {
       contributionsCollection(from: $fromYear, to: $to) {
-        totalContributions
         contributionCalendar {
           totalContributions
           weeks {
@@ -268,8 +266,7 @@ async function buildActivity(
         to: new Date().toISOString(),
       });
       const counts = new Map<string, number>();
-      const total = data.user?.contributionsCollection.contributionCalendar.totalContributions
-        ?? data.user?.contributionsCollection.totalContributions;
+      const total = data.user?.contributionsCollection.contributionCalendar.totalContributions;
       for (const week of data.user?.contributionsCollection.contributionCalendar.weeks ?? []) {
         for (const day of week.contributionDays) {
           counts.set(day.date, day.contributionCount);
