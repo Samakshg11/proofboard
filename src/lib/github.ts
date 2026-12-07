@@ -234,6 +234,7 @@ const CONTRIBUTIONS_QUERY = `
       contributionsCollection(from: $fromYear, to: $to) {
         totalContributions
         contributionCalendar {
+          totalContributions
           weeks {
             contributionDays { date contributionCount }
           }
