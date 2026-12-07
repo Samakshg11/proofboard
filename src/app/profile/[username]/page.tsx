@@ -93,7 +93,7 @@ export default async function ProfilePage({ params }: Props) {
     ["active days", stats.activeDays],
     ["merged PRs", stats.mergedPrs],
     ["live demos", stats.liveDemos],
-    ["repos", stats.repos],
+    ["public repos", stats.repos],
   ];
 
   return (
@@ -145,7 +145,7 @@ export default async function ProfilePage({ params }: Props) {
 
           <div className="mono mt-4 flex flex-wrap items-center gap-2 text-[13px] text-faint">
             <span className="live-dot h-1.5 w-1.5 rounded-full bg-accent" />
-            {github.source === "live" ? "Activity pulled from GitHub" : "Offline snapshot"}
+            {github.source === "live" ? "Public activity pulled from GitHub" : "Offline snapshot"}
             <span className="text-white/15">·</span>
             {new Date(github.fetchedAt).toLocaleString()}
           </div>

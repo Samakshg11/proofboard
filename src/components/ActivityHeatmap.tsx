@@ -9,7 +9,7 @@ export function ActivityHeatmap({
   days,
   counts,
   total: totalProp,
-  label = "GitHub activity, last 12 months",
+  label = "Public GitHub activity, last 12 months",
 }: {
   days: number[];
   counts?: number[];
