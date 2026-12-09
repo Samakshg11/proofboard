@@ -625,7 +625,7 @@ function Nav({ brand, logo, nav, go, scrolled }: { brand: string; logo?: React.R
   return (
     <header className="ttl-nav" data-scrolled={scrolled || undefined}>
       <div className="ttl-nav-in" ref={boxRef}>
-        <a href="#" className="ttl-brand" onClick={close("#top")}>
+        <a href="/" className="ttl-brand">
           {logo ?? <RepositoriesMark />}
           <span>{brand}</span>
         </a>
@@ -2136,7 +2136,7 @@ export default function TealProofBoardLanding({
         <footer className="ttl-foot">
           <div className="ttl-wrap">
             <div className="ttl-foot-grid">
-              <a href="#" className="ttl-brand" onClick={go("#top")}>
+              <a href="/" className="ttl-brand">
                 {logo ?? <RepositoriesMark />}
                 <span>{brand}</span>
               </a>
@@ -2153,21 +2153,10 @@ export default function TealProofBoardLanding({
             </div>
             <div className="ttl-foot-bar">
               <div className="ttl-foot-legal-links">
-                <a href="#">Terms</a>
-                <a href="#">Privacy</a>
-                <a href="#">Disclosures</a>
+                <a href="/terms">Terms</a>
+                <a href="/privacy">Privacy</a>
+                <a href="/disclosures">Disclosures</a>
                 <span>© {brand}</span>
-              </div>
-              <div className="ttl-social">
-                {[
-                  { label: "X", d: "M4 4l16 16M20 4L4 20" },
-                  { label: "LinkedIn", d: "M7 10v7M7 7v.01M11 17v-7M11 13a3 3 0 016 0v4" },
-                  { label: "YouTube", d: "M10 9l5 3-5 3zM3 12c0-3 .5-5 3-5.5C8 6 16 6 18 6.5c2.5.5 3 2.5 3 5.5s-.5 5-3 5.5c-2 .5-10 .5-12 0C3.5 17 3 15 3 12z" },
-                ].map((s) => (
-                  <a key={s.label} href="#" aria-label={s.label} onClick={(e) => e.preventDefault()}>
-                    <Icon d={s.d} size={15} />
-                  </a>
-                ))}
               </div>
             </div>
             <p className="ttl-legal">{footer.legal ?? brand + " is a product demo. Project names, counts and stories shown here are illustrative. Connect GitHub to see your own public proof."}</p>
