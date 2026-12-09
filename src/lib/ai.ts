@@ -170,7 +170,7 @@ export async function suggestStory(input: Input): Promise<SuggestResult> {
   // unavailable provider must never hold the editor hostage.
   const configured = models();
   const candidates = ["gemini-flash-lite-latest", ...configured.filter((model) => model !== "gemini-flash-lite-latest")];
-  const deadline = AbortSignal.timeout(8_000);
+  const deadline = AbortSignal.timeout(5_000);
 
   for (const model of candidates) {
     try {
