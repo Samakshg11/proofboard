@@ -32,6 +32,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [loading, setLoading] = useState(false);
   const [suggesting, setSuggesting] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [authError, setAuthError] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [showAllRepos, setShowAllRepos] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
@@ -139,12 +141,22 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   async function save() {
-    setSaving(true);
+    setAuthError(false);
+    setJustSaved(false);
     setStatus("");
+
+    if (!editable) {
+      setAuthError(true);
+      setStatus("Sign in with GitHub to publish your profile.");
+      return;
+    }
+
+    setSaving(true);
     try {
       const response = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           username,
           pinned: selected.map((fullName) => ({
@@ -154,11 +166,20 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           })),
         }),
       });
-      const data = (await response.json()) as { ok?: boolean; error?: string };
-      if (!response.ok) throw new Error(data.error ?? "Failed to save");
-      setStatus("Saved. Your public profile now shows these projects.");
+
+      if (response.status === 401) {
+        setAuthError(true);
+        setStatus("Your GitHub session expired. Sign in again to save your profile.");
+        return;
+      }
+
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!response.ok) throw new Error(data.error ?? "Could not save your profile. Please try again.");
+
+      setJustSaved(true);
+      setStatus(`Saved. Your public profile now shows ${selected.length} project${selected.length === 1 ? "" : "s"}.`);
     } catch (error) {
-      setStatus(error instanceof Error ? error.message : "Failed to save");
+      setStatus(error instanceof Error ? error.message : "Could not save your profile. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -211,8 +232,15 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3">
-        <p aria-live="polite" className="mono min-h-4 text-[14px] text-faint">{status}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <p aria-live="polite" className={`mono min-h-4 text-[14px] ${authError ? "text-accent" : "text-faint"}`}>{status}</p>
+          {justSaved && (
+            <Link href={`/profile/${username}`} target="_blank" className="inline-flex items-center gap-1 text-[14px] text-accent hover:underline">
+              View public profile <ExternalLink size={12} />
+            </Link>
+          )}
+        </div>
         {editable && <span className="mono shrink-0 text-[14px] text-accent">{selected.length} of 4 selected</span>}
       </div>
 
@@ -386,10 +414,16 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         <div className="sticky bottom-4 z-30">
           <div className="slide-up flex items-center justify-between gap-3 rounded-full border border-white/[0.12] bg-black/80 px-4 py-2.5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
             <span className="mono text-[14px] text-muted">{selected.length} of 4 selected</span>
-            <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary pressable">
-              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-              {saving ? "Saving…" : "Save my profile"}
-            </button>
+            {authError ? (
+              <a href="/api/auth/github" className="btn btn-primary pressable">
+                Sign in again <ExternalLink size={14} />
+              </a>
+            ) : (
+              <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary pressable">
+                {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                {saving ? "Saving…" : justSaved ? "Saved ✓" : "Save my profile"}
+              </button>
+            )}
           </div>
         </div>
       )}
