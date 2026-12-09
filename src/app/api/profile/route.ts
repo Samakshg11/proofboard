@@ -10,7 +10,7 @@ import { redisDelete, redisGet, redisSet } from "@/lib/redis";
 export const runtime = "nodejs";
 
 const responseCache = new Map<string, { body: object; expires: number }>();
-const CACHE_VERSION = "v7";
+const CACHE_VERSION = "v8";
 const RESPONSE_CACHE_MS = 60_000;
 
 export async function GET(request: Request) {
@@ -94,6 +94,6 @@ export async function POST(request: Request) {
 
   const saved = await saveSavedProfile(user, parsed.data.pinned);
   responseCache.delete(user.trim().toLowerCase());
-  await redisDelete(`proofboard:profile:${user.trim().toLowerCase()}`);
+  await redisDelete(`proofboard:profile:${CACHE_VERSION}:${user.trim().toLowerCase()}`);
   return NextResponse.json({ ok: true, saved });
 }

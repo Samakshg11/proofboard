@@ -185,16 +185,18 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
       <div className="surface p-5">
         <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-[220px] flex-1">
-            <span className="label">GitHub username</span>
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              aria-label="GitHub username"
-              spellCheck={false}
-              className="field mt-2"
-            />
-          </label>
+          {!editable && (
+            <label className="min-w-[220px] flex-1">
+              <span className="label">GitHub username</span>
+              <input
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                aria-label="GitHub username"
+                spellCheck={false}
+                className="field mt-2"
+              />
+            </label>
+          )}
           <button onClick={load} disabled={loading} className="btn btn-ghost pressable">
             {loading ? <Loader2 size={15} className="animate-spin" /> : "Find my projects"}
           </button>

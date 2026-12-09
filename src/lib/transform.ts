@@ -310,9 +310,29 @@ export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[])
     const recommended = partitionRepos(repos).recommended;
     return (recommended.length ? recommended : repos).slice(0, 4);
   }
-  return pinned
-    .map((item) => repos.find((repo) => repo.fullName === item.fullName))
-    .filter((repo): repo is GitHubRepo => Boolean(repo));
+
+  // Saved picks are authoritative. They must never be silently dropped just
+  // because GitHub returned a different case or temporarily omitted a repo.
+  return pinned.slice(0, 4).map((item) => {
+    const match = repos.find((repo) => repo.fullName.toLowerCase() === item.fullName.toLowerCase());
+    if (match) return match;
+
+    const name = item.fullName.split("/").pop() || "project";
+    return {
+      fullName: item.fullName,
+      name,
+      description: null,
+      htmlUrl: `https://github.com/${item.fullName}`,
+      homepage: null,
+      language: null,
+      topics: [],
+      stars: 0,
+      commits: 0,
+      pushedAt: null,
+      fork: false,
+      archived: false,
+    } satisfies GitHubRepo;
+  });
 }
 
 export function computeStats(github: GitHubProfileData, projects: Project[]) {

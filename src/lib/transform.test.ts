@@ -22,10 +22,15 @@ describe("selectRepos", () => {
     expect(selectRepos(repos, []).map((item) => item.name)).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("uses curated pins in order and drops missing repos", () => {
+  it("keeps every curated pin, including case differences and missing repos", () => {
     const repos = [repo("a"), repo("b")];
-    const selected = selectRepos(repos, [{ fullName: "sam/b" }, { fullName: "sam/missing" }, { fullName: "sam/a" }]);
-    expect(selected.map((item) => item.name)).toEqual(["b", "a"]);
+    const selected = selectRepos(repos, [
+      { fullName: "sam/b" },
+      { fullName: "sam/missing" },
+      { fullName: "SAM/A" },
+    ]);
+    expect(selected.map((item) => item.name)).toEqual(["b", "missing", "a"]);
+    expect(selected[1].htmlUrl).toBe("https://github.com/sam/missing");
   });
 });
 

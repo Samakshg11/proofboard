@@ -8,14 +8,30 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { sessionUser } from "@/lib/session";
 
-export default async function Dashboard({
-  searchParams,
-}: {
-  searchParams: Promise<{ username?: string }>;
-}) {
+export default async function Dashboard() {
   const user = await sessionUser();
-  const params = await searchParams;
-  const username = user ?? params.username ?? "samakshg11";
+  if (!user) {
+    return (
+      <>
+        <SiteHeader />
+        <main className="relative flex flex-1 items-center justify-center px-6 py-24">
+          <div className="w-full max-w-lg border-t border-white/[0.14] pt-6">
+            <p className="eyebrow">Your profile</p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Sign in to build your profile</h1>
+            <p className="mt-3 text-[16px] leading-relaxed text-muted">
+              ProofBoard reads your public GitHub work. Sign in once and we already know which account to edit — you never have to type your username again.
+            </p>
+            <a href="/api/auth/github" className="btn btn-primary mt-7">
+              Continue with GitHub <ArrowUpRight size={14} />
+            </a>
+          </div>
+        </main>
+        <SiteFooter />
+      </>
+    );
+  }
+
+  const username = user;
 
   return (
     <>

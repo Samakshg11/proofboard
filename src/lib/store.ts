@@ -95,25 +95,34 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
 
   if (process.env.DATABASE_URL) {
     try {
+      // GitHub logins are case-insensitive. Find the existing row first so a
+      // differently-cased session never creates a second profile.
+      const existing = await prisma.user.findFirst({
+        where: { username: { equals: username, mode: "insensitive" } },
+        select: { id: true, username: true },
+      });
+      const canonical = existing?.username ?? username.trim().toLowerCase();
       const user = await prisma.user.upsert({
-        where: { username },
-        create: { username, githubId: username, name: username },
+        where: { username: canonical },
+        create: { username: canonical, githubId: canonical, name: canonical },
         update: {},
       });
-      await prisma.project.deleteMany({ where: { userId: user.id } });
-      await prisma.project.createMany({
-        data: pinned.map((item, index) => ({
-          userId: user.id,
-          title: item.fullName.split("/")[1] ?? item.fullName,
-          slug: `${item.fullName.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-${index}`,
-          description: item.story,
-          story: item.story,
-          demoUrl: item.demoUrl ?? null,
-          repoUrl: `https://github.com/${item.fullName}`,
-          tags: [],
-          pinned: true,
-        })),
-      });
+      await prisma.$transaction([
+        prisma.project.deleteMany({ where: { userId: user.id } }),
+        prisma.project.createMany({
+          data: pinned.map((item, index) => ({
+            userId: user.id,
+            title: item.fullName.split("/")[1] ?? item.fullName,
+            slug: `${item.fullName.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-${index}`,
+            description: item.story,
+            story: item.story,
+            demoUrl: item.demoUrl ?? null,
+            repoUrl: `https://github.com/${item.fullName}`,
+            tags: [],
+            pinned: true,
+          })),
+        }),
+      ]);
       return record;
     } catch {
       // Fall back to file store.
