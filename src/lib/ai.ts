@@ -34,13 +34,13 @@ const PROMPT = (input: Input) =>
   `Never invent numbers, percentages, users, revenue, dates, outcomes or metrics of any kind — if none were provided, describe the work without them. ` +
   `Return one line per suggestion, no numbering.`;
 
-async function askModel(model: string, key: string, input: Input): Promise<string[]> {
+async function askModel(model: string, key: string, input: Input, signal: AbortSignal): Promise<string[]> {
   const response = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(12_000),
+      signal,
       body: JSON.stringify({ contents: [{ parts: [{ text: PROMPT(input) }] }] }),
     },
   );
@@ -166,15 +166,21 @@ export async function suggestStory(input: Input): Promise<SuggestResult> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { suggestions: fallback(input), live: false };
 
-  // Google rotates fast models; try a few so a 503 on one does not kill the feature.
-  for (const model of models()) {
+  // One bounded deadline across all attempts. AI is optional, so a slow or
+  // unavailable provider must never hold the editor hostage.
+  const configured = models();
+  const candidates = ["gemini-flash-lite-latest", ...configured.filter((model) => model !== "gemini-flash-lite-latest")];
+  const deadline = AbortSignal.timeout(8_000);
+
+  for (const model of candidates) {
     try {
-      const lines = await askModel(model, key, input);
+      const lines = await askModel(model, key, input, deadline);
       if (lines.length) return { suggestions: lines, live: true };
     } catch (error) {
       if (process.env.NODE_ENV !== "production") {
         console.warn(`[ai] ${model} unavailable — trying next.`, error instanceof Error ? error.message : error);
       }
+      if (deadline.aborted) break;
     }
   }
 
