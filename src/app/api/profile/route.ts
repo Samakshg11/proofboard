@@ -21,12 +21,20 @@ export async function GET(request: Request) {
 
   const username = new URL(request.url).searchParams.get("username")?.trim() || "samakshg11";
   const cacheKey = username.toLowerCase();
+
+  // Saved projects are tiny and change on every save, so always read them
+  // fresh. GitHub data can be cached; the curator's pins never are.
+  const withFreshPins = async (body: object) => {
+    const saved = await getSavedProfile(username).catch(() => null);
+    return { ...body, pinned: saved?.pinned ?? [] };
+  };
+
   const cached = responseCache.get(cacheKey);
-  if (cached && cached.expires > Date.now()) return cachedJson(request, cached.body, 60);
+  if (cached && cached.expires > Date.now()) return cachedJson(request, await withFreshPins(cached.body), 60);
   const shared = await redisGet<object>(`proofboard:profile:${CACHE_VERSION}:${cacheKey}`);
   if (shared) {
     responseCache.set(cacheKey, { body: shared, expires: Date.now() + RESPONSE_CACHE_MS });
-    return cachedJson(request, shared, 60);
+    return cachedJson(request, await withFreshPins(shared), 60);
   }
 
   try {
@@ -72,13 +80,15 @@ export async function GET(request: Request) {
 
 const saveSchema = z.object({
   username: z.string().min(1).max(39),
-  pinned: z.array(
-    z.object({
-      fullName: z.string().min(1).max(100),
-      story: z.string().max(280),
-      demoUrl: z.string().url().max(300).optional().nullable(),
-    }),
-  ),
+  pinned: z
+    .array(
+      z.object({
+        fullName: z.string().min(1).max(100),
+        story: z.string().max(280),
+        demoUrl: z.string().url().max(300).optional().nullable(),
+      }),
+    )
+    .max(4, "Choose up to four projects"),
 });
 
 export async function POST(request: Request) {
@@ -86,14 +96,25 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
 
   const parsed = saveSchema.safeParse(await request.json());
-  if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Invalid payload";
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
   // The store and the editor are case-insensitive; the write guard must be too.
   if (parsed.data.username.trim().toLowerCase() !== user.trim().toLowerCase()) {
     return NextResponse.json({ error: "You can only edit your own profile" }, { status: 403 });
   }
 
-  const saved = await saveSavedProfile(user, parsed.data.pinned);
-  responseCache.delete(user.trim().toLowerCase());
-  await redisDelete(`proofboard:profile:${CACHE_VERSION}:${user.trim().toLowerCase()}`);
-  return NextResponse.json({ ok: true, saved });
+  try {
+    const saved = await saveSavedProfile(user, parsed.data.pinned);
+    responseCache.delete(user.trim().toLowerCase());
+    await redisDelete(`proofboard:profile:${CACHE_VERSION}:${user.trim().toLowerCase()}`);
+    return NextResponse.json({ ok: true, saved });
+  } catch (error) {
+    // A failed save must be visible. Never answer ok:true for data that did
+    // not persist, and never leave the editor guessing.
+    const message = error instanceof Error ? error.message : "Could not save your profile";
+    console.error("[profile] save failed:", message.slice(0, 400));
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

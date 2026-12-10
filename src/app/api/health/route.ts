@@ -1,11 +1,13 @@
 import { prisma } from "@/lib/db";
 import { redisEnabled, redisPing, redisStatus } from "@/lib/redis";
+import { probeStoreWrite } from "@/lib/store";
 
 export const runtime = "nodejs";
 
-export async function GET() {
-  let database = process.env.DATABASE_URL ? "configured" : "not-configured";
-  if (process.env.DATABASE_URL) {
+export async function GET(request: Request) {
+  const configured = Boolean(process.env.DATABASE_URL || process.env.DIRECT_URL);
+  let database = configured ? "configured" : "not-configured";
+  if (configured) {
     try {
       await prisma.user.findFirst({ select: { id: true } });
       database = "connected";
@@ -15,10 +17,14 @@ export async function GET() {
     }
   }
 
+  const deep = new URL(request.url).searchParams.get("deep") === "1";
+  const write = deep ? await probeStoreWrite() : undefined;
+
   return Response.json({
     status: "ok",
-    store: process.env.DATABASE_URL ? "postgres" : "json",
+    store: configured ? "postgres" : "json",
     database,
+    ...(deep ? { write } : {}),
     github: process.env.GITHUB_TOKEN ? "authenticated" : "unauthenticated",
     oauth: process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET ? "configured" : "disabled",
     redis: redisEnabled()

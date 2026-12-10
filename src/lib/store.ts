@@ -21,7 +21,8 @@ export type Application = {
 
 export type ViewEvent = { username: string; createdAt: string; referrer: string | null };
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const hasDatabase = () => Boolean(process.env.DATABASE_URL || process.env.DIRECT_URL);
+const DATA_DIR = process.env.VERCEL ? path.join("/tmp", "proofboard-data") : path.join(process.cwd(), "data");
 const PROFILES_FILE = path.join(DATA_DIR, "profiles.json");
 const APPLICATIONS_FILE = path.join(DATA_DIR, "applications.json");
 const VIEWS_FILE = path.join(DATA_DIR, "views.json");
@@ -65,7 +66,7 @@ const normalize = (username: string) => username.trim().toLowerCase();
 /* ---------- curated proof profiles ---------- */
 
 export async function getSavedProfile(username: string): Promise<SavedProfile | null> {
-  if (process.env.DATABASE_URL) {
+  if (hasDatabase()) {
     try {
       const user = await prisma.user.findFirst({
         where: { username: { equals: username, mode: "insensitive" } },
@@ -81,8 +82,8 @@ export async function getSavedProfile(username: string): Promise<SavedProfile | 
         })),
         updatedAt: user.updatedAt.toISOString(),
       };
-    } catch {
-      // Fall back to file store.
+    } catch (error) {
+      console.error("[store] database read failed, using snapshot:", error instanceof Error ? error.message.slice(0, 300) : String(error));
     }
   }
   const all = await readJson<Record<string, SavedProfile>>(PROFILES_FILE, {});
@@ -93,23 +94,26 @@ export async function getSavedProfile(username: string): Promise<SavedProfile | 
 export async function saveSavedProfile(username: string, pinned: PinnedProject[]): Promise<SavedProfile> {
   const record: SavedProfile = { username, pinned, updatedAt: new Date().toISOString() };
 
-  if (process.env.DATABASE_URL) {
-    try {
-      // GitHub logins are case-insensitive. Find the existing row first so a
-      // differently-cased session never creates a second profile.
-      const existing = await prisma.user.findFirst({
-        where: { username: { equals: username, mode: "insensitive" } },
-        select: { id: true, username: true },
-      });
-      const canonical = existing?.username ?? username.trim().toLowerCase();
-      const user = await prisma.user.upsert({
-        where: { username: canonical },
-        create: { username: canonical, githubId: canonical, name: canonical },
-        update: {},
-      });
-      await prisma.$transaction([
-        prisma.project.deleteMany({ where: { userId: user.id } }),
-        prisma.project.createMany({
+  if (hasDatabase()) {
+    // GitHub logins are case-insensitive. Find the existing row first so a
+    // differently-cased session never creates a second profile.
+    const existing = await prisma.user.findFirst({
+      where: { username: { equals: username, mode: "insensitive" } },
+      select: { id: true, username: true },
+    });
+    const canonical = existing?.username ?? username.trim().toLowerCase();
+    const user = await prisma.user.upsert({
+      where: { username: canonical },
+      create: { username: canonical, githubId: canonical, name: canonical },
+      update: {},
+    });
+
+    // Write inside an interactive transaction: this works on Supabase's
+    // session pooler and guarantees the profile never ends up half-saved.
+    await prisma.$transaction(async (tx) => {
+      await tx.project.deleteMany({ where: { userId: user.id } });
+      if (pinned.length) {
+        await tx.project.createMany({
           data: pinned.map((item, index) => ({
             userId: user.id,
             title: item.fullName.split("/")[1] ?? item.fullName,
@@ -121,12 +125,17 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
             tags: [],
             pinned: true,
           })),
-        }),
-      ]);
-      return record;
-    } catch {
-      // Fall back to file store.
+        });
+      }
+    });
+
+    // Read the rows back so a caller can never report success for data that
+    // did not actually persist.
+    const persisted = await prisma.project.count({ where: { userId: user.id, pinned: true } });
+    if (persisted !== pinned.length) {
+      throw new Error(`Saved ${persisted} of ${pinned.length} projects. Please try again.`);
     }
+    return { ...record, pinned };
   }
 
   return withLock(PROFILES_FILE, async () => {
@@ -139,8 +148,53 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
   });
 }
 
+/**
+ * Exercises the exact write path the editor uses (user upsert + project
+ * replace) and rolls the whole thing back. Used by /api/health?deep=1 so a
+ * broken database write shows up before a person loses their selections.
+ */
+export async function probeStoreWrite(): Promise<string> {
+  if (!hasDatabase()) return "no-database";
+  try {
+    await prisma
+      .$transaction(async (tx) => {
+        const user = await tx.user.upsert({
+          where: { username: "proofboard-healthcheck" },
+          create: { username: "proofboard-healthcheck", githubId: "proofboard-healthcheck", name: "Health check" },
+          update: {},
+        });
+        await tx.project.deleteMany({ where: { userId: user.id } });
+        await tx.project.createMany({
+          data: [
+            {
+              userId: user.id,
+              title: "healthcheck",
+              slug: "healthcheck-0",
+              description: "rollback probe",
+              story: "rollback probe",
+              demoUrl: null,
+              repoUrl: "https://github.com/proofboard/healthcheck",
+              tags: [],
+              pinned: true,
+            },
+          ],
+        });
+        throw new Error("proofboard-probe-rollback");
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.message === "proofboard-probe-rollback") return;
+        throw error;
+      });
+    return "ok";
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[store] write probe failed:", message.slice(0, 400));
+    return `error: ${message.slice(0, 200)}`;
+  }
+}
+
 export async function listSavedUsernames(): Promise<string[]> {
-  if (process.env.DATABASE_URL) {
+  if (hasDatabase()) {
     try {
       const users = await prisma.user.findMany({ select: { username: true }, orderBy: { username: "asc" } });
       if (users.length) return users.map((user) => user.username);
@@ -153,7 +207,7 @@ export async function listSavedUsernames(): Promise<string[]> {
 }
 
 export async function listProfiles(): Promise<SavedProfile[]> {
-  if (process.env.DATABASE_URL) {
+  if (hasDatabase()) {
     try {
       const users = await prisma.user.findMany({
         include: { projects: { where: { pinned: true }, orderBy: { createdAt: "asc" } } },

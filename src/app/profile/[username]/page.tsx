@@ -69,7 +69,7 @@ export default async function ProfilePage({ params }: Props) {
   }
 
   const saved = await getSavedProfile(username).catch(() => null);
-  const storyByRepo = new Map(saved?.pinned.map((item) => [item.fullName, item.story]) ?? []);
+  const storyByRepo = new Map(saved?.pinned.map((item) => [item.fullName.toLowerCase(), item.story]) ?? []);
   const demoByRepo = new Map(
     (saved?.pinned ?? []).filter((item) => item.demoUrl).map((item) => [item.fullName.toLowerCase(), item.demoUrl as string]),
   );
@@ -80,7 +80,7 @@ export default async function ProfilePage({ params }: Props) {
     const demoUrl = demoByRepo.get(repo.fullName.toLowerCase())
       || repo.homepage
       || await findReadmeDemoLink(repo.fullName).catch(() => null);
-    return toProject(repo, storyByRepo.get(repo.fullName), index, demoUrl);
+    return toProject(repo, storyByRepo.get(repo.fullName.toLowerCase()), index, demoUrl);
   }));
   const stats = computeStats(github, projects);
 

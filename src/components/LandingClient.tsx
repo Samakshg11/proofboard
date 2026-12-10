@@ -99,11 +99,11 @@ export default function LandingClient() {
       }}
       footer={{
         columns: [
-          { title: "Get started", links: [{ label: "Editor", href: "/dashboard" }, { label: "Sign in", href: "/api/auth/github" }] },
-          { title: "For startups", links: [{ label: "Overview", href: "/" }, { label: "Proof", href: "#features" }, { label: "Activity", href: "#evidence" }, { label: "Explore", href: "/explore" }] },
-          { title: "For investors", links: [{ label: "Profile views", href: "/dashboard" }, { label: "Live demos", href: "#features" }, { label: "Proof profiles", href: "/explore" }] },
-          { title: "For fund managers", links: [{ label: "Editor", href: "/dashboard" }, { label: "Projects", href: "#features" }, { label: "Analytics", href: "/dashboard" }] },
-          { title: "Resources", links: [{ label: "Blog", href: "#resources" }, { label: "Help center", href: "#faq" }, { label: "Source", href: "https://github.com/Samakshg11/proofboard" }] },
+          { title: "Product", links: [{ label: "Proof profiles", href: "#features" }, { label: "Explore builders", href: "/explore" }, { label: "Example profile", href: "/profile/samakshg11" }, { label: "FAQ", href: "#faq" }] },
+          { title: "Builders", links: [{ label: "Build your profile", href: "/dashboard" }, { label: "Sign in with GitHub", href: "/api/auth/github" }, { label: "Saved projects", href: "/dashboard" }] },
+          { title: "Why proof", links: [{ label: "How it works", href: "#features" }, { label: "Signals behind work", href: "#evidence" }, { label: "Access", href: "#pricing" }] },
+          { title: "Company", links: [{ label: "Terms", href: "/terms" }, { label: "Privacy", href: "/privacy" }, { label: "Disclosures", href: "/disclosures" }] },
+          { title: "Resources", links: [{ label: "Help center", href: "#faq" }, { label: "Source", href: "https://github.com/Samakshg11/proofboard" }] },
         ],
         legal: "ProofBoard is a product demo and this page is a template. Nothing here is an offer, endorsement or guarantee of work. Project names, counts and stories are illustrative; connect GitHub to see your own public proof.",
       }}

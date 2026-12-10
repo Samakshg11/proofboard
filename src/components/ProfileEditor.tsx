@@ -173,11 +173,27 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         return;
       }
 
-      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        saved?: { pinned?: { fullName: string }[] };
+      };
       if (!response.ok) throw new Error(data.error ?? "Could not save your profile. Please try again.");
 
+      const savedPins = data.saved?.pinned ?? [];
+      if (savedPins.length !== selected.length) {
+        throw new Error(`Only ${savedPins.length} of ${selected.length} projects were saved. Please try again.`);
+      }
+
+      // Adopt the server's canonical names so the next save matches exactly.
+      setSelected(savedPins.map((item) => item.fullName));
+      setStories((current) => {
+        const next: Record<string, string> = {};
+        for (const item of savedPins) next[item.fullName] = current[item.fullName] ?? "";
+        return next;
+      });
       setJustSaved(true);
-      setStatus(`Saved. Your public profile now shows ${selected.length} project${selected.length === 1 ? "" : "s"}.`);
+      setStatus(`Saved. Your public profile now shows ${savedPins.length} project${savedPins.length === 1 ? "" : "s"}.`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Could not save your profile. Please try again.");
     } finally {

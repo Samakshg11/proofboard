@@ -352,25 +352,6 @@ function applyTransfer(accounts: TtlAccount[], t: { from: string; to: string; am
   }
 }
 
-/** How a deposit spreads over the sweep network. */
-function evidenceOf(deposit: number, perBank: number, limit: number) {
-  const d = Math.max(0, deposit)
-  const covered = Math.min(d, limit)
-  return { covered, excess: d - covered, signals: Math.ceil(covered / perBank), maxBanks: Math.round(limit / perBank) }
-}
-
-/** Log-scale slider position (0..1) to a deposit, rounded to a clean step. */
-function depositAt(t: number, min: number, max: number) {
-  const v = min * Math.pow(max / min, clamp(t, 0, 1))
-  const span = max - min
-  const step = span <= 20 ? 0.25 : v >= 1e8 ? 1e6 : v >= 1e7 ? 5e5 : v >= 1e6 ? 5e4 : 1e4
-  return clamp(Math.round(v / step) * step, min, max)
-}
-
-function positionOf(v: number, min: number, max: number) {
-  return clamp(Math.log(clamp(v, min, max) / min) / Math.log(max / min), 0, 1)
-}
-
 function mulberry(seed: number) {
   let a = seed >>> 0
   return () => {
@@ -1115,10 +1096,10 @@ function SceneSetup({ active, reduced }: { active: boolean; reduced: boolean }) 
         <div className="ttl-setup-head">
           <span>
             <b>New project</b>
-            <small>ProofBoard ProjectsI, L.P.</small>
+            <small>One profile, four projects</small>
           </span>
           <button type="button" className="ttl-btn ttl-btn-dark ttl-btn-sm" onClick={() => setRun((r) => r + 1)}>
-            Add accounts <Icon d={I.plus} size={14} />
+            Add projects <Icon d={I.plus} size={14} />
           </button>
         </div>
         <ul className="ttl-setup-list">
@@ -1298,16 +1279,12 @@ function Scene({ i, active, reduced, accounts, colors }: { i: number; active: bo
 
 const DOTS = 500
 
-function Evidence({ title, limit, perBank, items, reduced }: { title: string; limit: number; perBank: number; items: TtlEvidenceItem[]; reduced: boolean }) {
-  const min = perBank
-  const max = limit * 2
-  const [deposit, setDeposit] = React.useState(clamp(40e6, min, max))
+function Evidence({ title, limit, items, reduced }: { title: string; limit: number; perBank: number; items: TtlEvidenceItem[]; reduced: boolean }) {
   const ref = React.useRef(null as HTMLDivElement | null)
   const seen = useSeen(ref)
-  const c = evidenceOf(seen ? deposit : 0, perBank, limit)
-  const lit = Math.round((c.covered / limit) * DOTS)
-  const shown = useTween([c.covered, c.signals, c.excess], reduced, 700)
-  const pos = positionOf(deposit, min, max)
+  const count = clamp(limit || 4, 1, 8)
+  const shown = useTween([count], reduced, 700)
+  const lit = seen ? DOTS : 0
   return (
     <section className="ttl-sec ttl-cov" data-sec="evidence">
       <div className="ttl-wrap">
@@ -1328,47 +1305,37 @@ function Evidence({ title, limit, perBank, items, reduced }: { title: string; li
         <div className="ttl-cov-calc" ref={ref} data-ttl-rise>
           <div className="ttl-cov-ctl">
             <div className="ttl-k">Projects in one profile</div>
-            <div className="ttl-cov-dep">{formatCompact(deposit)}</div>
-            <input
-              type="range"
-              className="ttl-range ttl-range-lg"
-              min={0}
-              max={1000}
-              value={Math.round(pos * 1000)}
-              onChange={(e) => setDeposit(depositAt(+e.target.value / 1000, min, max))}
-              aria-label="Proof signals"
-              aria-valuetext={formatCompact(deposit)}
-              style={{ "--ttl-fill": pos * 100 + "%" } as React.CSSProperties}
-            />
+            <div className="ttl-cov-dep">{Math.round(shown[0])}</div>
+            <div className="ttl-meter" aria-hidden="true">
+              <i style={{ width: "100%" }} />
+            </div>
             <div className="ttl-cov-scale">
-              <span>{formatCompact(min)}</span>
-              <span>{formatCompact(max)}</span>
+              <span>Curated, not a repository dump</span>
+              <span>Up to four</span>
             </div>
             <dl className="ttl-cov-out">
               <div>
-                <dt>ProofBoard-insured</dt>
-                <dd>{formatCompact(shown[0])}</dd>
+                <dt>Projects shown</dt>
+                <dd>{Math.round(shown[0])}</dd>
               </div>
               <div>
-                <dt>Program signals</dt>
-                <dd>{Math.round(shown[1])}</dd>
+                <dt>Source links</dt>
+                <dd>Always</dd>
               </div>
-              <div data-over={c.excess > 0 || undefined}>
-                <dt>Above the limit</dt>
-                <dd>{formatCompact(shown[2])}</dd>
+              <div>
+                <dt>Live demos</dt>
+                <dd>Checked</dd>
               </div>
             </dl>
-            <p className="ttl-fine">{c.excess > 0 ? "Every project stays linked to its public source, so the proof can be checked." : formatCompact(perBank) + " project at a time, never a repository dump."}</p>
+            <p className="ttl-fine">Every project stays linked to its public source, so anyone can check the proof for themselves.</p>
           </div>
           <div className="ttl-dots-wrap">
-            <div className="ttl-dots" role="img" aria-label={lit + " of " + DOTS + " proof signals shown"}>
+            <div className="ttl-dots" role="img" aria-label="Public activity behind the curated work">
               {Array.from({ length: DOTS }, (_, i) => (
                 <i key={i} data-on={i < lit || undefined} style={{ transitionDelay: reduced ? "0ms" : Math.min(i, 400) * 1.4 + "ms" }} />
               ))}
             </div>
-            <p className="ttl-fine">
-              Each dot is {DOTS === c.maxBanks ? "one proof signal" : formatCompact(limit / DOTS) + " of evidence"}, with {formatCompact(perBank)} curated project at a time.
-            </p>
+            <p className="ttl-fine">Each dot stands for the public activity behind the work: commits, pull requests and reviews, read straight from GitHub.</p>
           </div>
         </div>
       </div>
@@ -2248,7 +2215,7 @@ const TTL_CSS = `
 /* hero */
 .ttl-hero{position:relative;padding:72px 0 0}
 .ttl-hero-glow{position:absolute;left:50%;top:260px;width:min(1100px,120vw);height:640px;transform:translateX(-50%);background:radial-gradient(closest-side,color-mix(in srgb,var(--ttl-lilac) 70%,transparent),transparent 72%);opacity:.65;pointer-events:none;z-index:-1}
-.ttl-hero-grid{position:absolute;inset:0 0 auto 0;height:560px;background:radial-gradient(ellipse 60% 70% at 50% 0%,color-mix(in srgb,var(--ttl-lilac) 24%,transparent),transparent 72%);pointer-events:none;z-index:-1}
+.ttl-hero-grid{position:absolute;inset:0 0 auto 0;height:560px;background-image:linear-gradient(var(--ttl-rule) 1px,transparent 1px),linear-gradient(90deg,var(--ttl-rule) 1px,transparent 1px);background-size:64px 64px;background-position:center -1px;-webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 0%,#000 30%,transparent 75%);mask-image:radial-gradient(ellipse 60% 70% at 50% 0%,#000 30%,transparent 75%);opacity:.55;pointer-events:none;z-index:-1}
 .ttl-hero-head{display:flex;flex-direction:column;align-items:center;text-align:center}
 .ttl-hero-text{max-width:560px;margin-top:22px;font-size:17px;color:var(--ttl-muted)}
 .ttl-hero-ctas{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap;justify-content:center}
@@ -2289,7 +2256,7 @@ const TTL_CSS = `
 .ttl-main{position:relative;padding:18px 26px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .ttl-crumbs{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ttl-muted);padding-bottom:14px;border-bottom:1px solid var(--ttl-rule)}
 .ttl-crumbs b{color:var(--ttl-ink);font-weight:500}
-.ttl-live{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ttl-good) 10%,transparent);color:var(--ttl-good);font-size:11px}
+.ttl-live{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;flex:none;gap:6px;padding:4px 10px;border-radius:999px;background:color-mix(in srgb,var(--ttl-good) 10%,transparent);color:var(--ttl-good);font-size:11px;line-height:1.2;white-space:nowrap}
 .ttl-live i{width:6px;height:6px;border-radius:50%;background:currentColor;animation:ttl-pulse 1.8s ease-in-out infinite}
 @keyframes ttl-pulse{50%{opacity:.25}}
 .ttl-tabs-sm{display:none}
