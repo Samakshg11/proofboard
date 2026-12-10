@@ -1055,7 +1055,7 @@ function FlowCard({ title, amount, note, from, to, flash }: { title: string; amo
       <div className="ttl-flow-row">
         <span className="ttl-flow-chip">
           <i />
-          {from}
+          <span className="ttl-flow-label">{from}</span>
         </span>
         <svg className="ttl-svg ttl-flow-arrow" width="44" height="10" viewBox="0 0 44 10" aria-hidden="true">
           <path d="M1 5h38" />
@@ -1063,7 +1063,7 @@ function FlowCard({ title, amount, note, from, to, flash }: { title: string; amo
         </svg>
         <span className="ttl-flow-chip ttl-flow-chip-b">
           <i />
-          {to}
+          <span className="ttl-flow-label">{to}</span>
         </span>
       </div>
     </div>
@@ -2231,8 +2231,9 @@ const TTL_CSS = `
 .ttl-flow-top{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:12px;color:var(--ttl-deep-muted);margin-bottom:10px}
 .ttl-flow-top b{color:var(--ttl-deep-ink);font-weight:500;font-variant-numeric:tabular-nums}
 .ttl-flow-top em{font-style:normal;color:var(--ttl-gold)}
-.ttl-flow-row{display:flex;align-items:center;gap:8px}
-.ttl-flow-chip{display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.07);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl-flow-row{display:grid;grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);align-items:center;gap:8px}
+.ttl-flow-chip{display:flex;align-items:center;gap:6px;min-width:0;width:100%;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.07);font-size:12px;white-space:nowrap;overflow:hidden}
+.ttl-flow-label{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ttl-flow-chip i{width:16px;height:16px;border-radius:5px;background:var(--ttl-gold);flex:none}
 .ttl-flow-chip-b i{background:var(--ttl-lilac)}
 .ttl-flow-arrow{color:var(--ttl-deep-muted)}
