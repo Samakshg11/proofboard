@@ -313,9 +313,10 @@ export function ProfileEditor({ initialUsername }: { initialUsername: string }) 
             <span className="label">GitHub username</span>
             <input
               value={username}
-              onChange={(event) => setUsername(event.target.value)}
+              onChange={(event) => setUsername(event.target.value.replace(/^@/, ""))}
               aria-label="GitHub username"
               spellCheck={false}
+              autoCapitalize="none"
               className="field mt-2"
             />
           </label>
