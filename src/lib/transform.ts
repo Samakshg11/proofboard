@@ -51,19 +51,22 @@ export function sortReposByQuality<T extends {
   );
 }
 
-// A learning exercise can have hundreds of commits (tutorials, clones, portfolios).
+// Names that *suggest* a learning exercise. They are down-ranked, never hidden:
+// a repo named "portfolio" or "chat-app" can still be someone's best work.
 const LEARNING_NAME = /(learn|tutorial|practice|clone|playground|assignment|bootcamp|course|sample|exercise|demo|test|todo|calculator|hello|leetcode|dsa|my-first)/i;
 
 export function isProjectLike(repo: GitHubRepo): boolean {
-  if (LEARNING_NAME.test(repo.name)) return false;
-  return Boolean(repo.description?.trim()) || repo.topics.length > 0 || repo.stars > 0;
+  if (repo.archived) return false;
+  if (repo.fork && (repo.commits ?? 0) < 5) return false;
+  return (repo.commits ?? 0) > 0 || Boolean(repo.description?.trim()) || repo.topics.length > 0 || repo.stars > 0;
 }
 
 export function partitionRepos(repos: GitHubRepo[]): { recommended: GitHubRepo[]; other: GitHubRepo[] } {
-  // A fork is not original shipped work, so it must never be presented as a
-  // suggested project. Archived repos get the same treatment. The user can
-  // still pick them manually from the "More" list if they genuinely matter.
-  const eligible = (repo: GitHubRepo) => !repo.fork && !repo.archived && isProjectLike(repo);
+  // Every original repository is choosable. A missing description or a
+  // tutorial-sounding name only lowers the ranking — it must never remove the
+  // repo from the editor. Forks and archived repos remain available under the
+  // expanded "other" list.
+  const eligible = (repo: GitHubRepo) => !repo.fork && !repo.archived;
   return {
     recommended: repos.filter(eligible),
     other: repos.filter((repo) => !eligible(repo)),
@@ -226,12 +229,13 @@ export function finalScore(repo: RepoForScoring, llm?: LlmScoreSummary): number 
   return Math.min(10, Math.max(0, combined));
 }
 
-// Hard exclusions, in priority order, with the honest reason a repo did not make it.
+// Why a repo is unlikely to be a top recommendation. This is used for the
+// transparent rejected list, not as a hard filter: every repo stays selectable.
 export function hardExcludeReason(repo: GitHubRepo): string | null {
+  if (repo.archived) return "archived repository";
   if (repo.fork && repo.commits < 5) return "fork with fewer than 5 commits attributed to the user";
   if (repo.commits <= 0) return "no commits authored in the last year";
-  if (!isProjectLike(repo)) return "tutorial, clone or learning-exercise pattern";
-  if (repo.archived) return "archived repository";
+  if (LEARNING_NAME.test(repo.name)) return "tutorial or learning-project name";
   return null;
 }
 
@@ -245,24 +249,31 @@ export function selectTopN(
   const selected: RepoScore[] = [];
   const limit = Math.max(1, Math.min(top_n, 8));
 
+  // Rank every repo the user actually owns. A missing description, a quiet
+  // year or a tutorial-sounding name lowers the score, but never removes a
+  // project from the shortlist. The previous hard filters left active accounts
+  // with only the two described repos and made the other 38 unreachable.
   const candidates = repos
+    .filter((repo) => !repo.archived && !(repo.fork && (repo.commits ?? 0) < 5))
     .map((repo) => {
       const scoring = toScoringRepo(repo);
       const result = scoreRepo(scoring);
-      return { repo, result, final: finalScore(scoring, llmScores?.[repo.fullName]) };
+      const base = finalScore(scoring, llmScores?.[repo.fullName]);
+      const final = LEARNING_NAME.test(repo.name) ? base * 0.75 : base;
+      return { repo, result, final };
     })
-    .filter(({ repo }) => !hardExcludeReason(repo))
     .sort((a, b) => b.final - a.final);
 
-  const MAX_PER_CATEGORY = 2;
-  for (const candidate of candidates) {
-    if (selected.length >= limit) break;
-    const category = inferCategory(candidate.repo);
-    const picksInCategory = selected.filter((item) => item.category === category).length;
-    if (picksInCategory >= MAX_PER_CATEGORY) continue;
+  const picked = new Set<string>();
+
+  const add = (candidate: (typeof candidates)[number]) => {
+    if (selected.length >= limit) return;
+    const key = candidate.repo.fullName.toLowerCase();
+    if (picked.has(key)) return;
+    picked.add(key);
     selected.push({
       repo: candidate.repo.fullName,
-      category,
+      category: inferCategory(candidate.repo),
       score: Math.round(candidate.final * 10),
       breakdown: candidate.result.breakdown,
       evidence: candidate.result.evidence.slice(0, 3),
@@ -270,6 +281,19 @@ export function selectTopN(
       llmSummary: llmScores?.[candidate.repo.fullName]?.one_line_summary,
       talkingPoints: llmScores?.[candidate.repo.fullName]?.talking_points ?? [],
     });
+  };
+
+  // 1) Highest-scoring projects with authored commits, regardless of type —
+  //    "best four" should mean best four, not two per category.
+  for (const candidate of candidates) {
+    if (selected.length >= limit) break;
+    if (candidate.repo.commits <= 0) continue;
+    add(candidate);
+  }
+  // 2) Fall back to older/quieter projects so small accounts still get picks.
+  for (const candidate of candidates) {
+    if (selected.length >= limit) break;
+    add(candidate);
   }
 
   const selectedNames = new Set(selected.map((item) => item.repo));

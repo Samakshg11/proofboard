@@ -64,12 +64,12 @@ describe("sortReposByQuality", () => {
 });
 
 describe("partitionRepos", () => {
-  it("keeps only real-looking projects for the recommended list", () => {
+  it("recommends original repos even when GitHub has no description", () => {
     const learning = { ...repo("react-learning"), description: null, topics: [], commits: 129 };
     const ship = repo("quickfix-client", "https://quickfix-client.onrender.com");
     const split = partitionRepos([learning, ship]);
-    expect(split.recommended.map((item) => item.name)).toEqual(["quickfix-client"]);
-    expect(split.other.map((item) => item.name)).toEqual(["react-learning"]);
+    expect(split.recommended.map((item) => item.name)).toEqual(["react-learning", "quickfix-client"]);
+    expect(split.other).toEqual([]);
   });
 
   it("never recommends forks as shipped work", () => {
@@ -80,13 +80,14 @@ describe("partitionRepos", () => {
     expect(split.other.map((item) => item.name)).toEqual(["univibecode"]);
   });
 
-  it("excludes clones and learning exercises by name", () => {
-    expect(isProjectLike({ ...repo("youtube-clone"), description: "A youtube clone", topics: ["react"] } as GitHubRepo)).toBe(false);
-    expect(isProjectLike({ ...repo("react-learning"), description: null, topics: [] } as GitHubRepo)).toBe(false);
+  it("still treats named clones as choosable projects", () => {
+    expect(isProjectLike({ ...repo("youtube-clone"), description: "A youtube clone", topics: ["react"] } as GitHubRepo)).toBe(true);
+    expect(isProjectLike({ ...repo("react-learning"), description: null, topics: [], commits: 129 } as GitHubRepo)).toBe(true);
   });
 
-  it("keeps starred repos even without a description", () => {
-    expect(isProjectLike({ ...repo("popular"), stars: 5, description: null } as GitHubRepo)).toBe(true);
+  it("rejects empty forks without attributed commits", () => {
+    const emptyFork = { ...repo("fork"), fork: true, commits: 0, description: null, topics: [], stars: 0 };
+    expect(isProjectLike(emptyFork as GitHubRepo)).toBe(false);
   });
 });
 
@@ -119,8 +120,8 @@ describe("hardExcludeReason", () => {
     expect(hardExcludeReason({ ...repo("old"), archived: true })).toBe("archived repository");
   });
 
-  it("rejects learning exercises", () => {
-    expect(hardExcludeReason({ ...repo("react-learning"), description: null, topics: [], commits: 129 })).toBe("tutorial, clone or learning-exercise pattern");
+  it("rejects learning exercises by name", () => {
+    expect(hardExcludeReason({ ...repo("react-learning"), description: null, topics: [], commits: 129 })).toBe("tutorial or learning-project name");
   });
 });
 
@@ -173,12 +174,33 @@ describe("finalScore", () => {
 });
 
 describe("selectTopN", () => {
-  it("returns a small, defensible shortlist of shipped repos", () => {
+  it("fills the shortlist from the best available repos", () => {
     const learning = { ...repo("react-learning"), description: null, topics: [], commits: 129 };
     const split = selectTopN("sam", [learning, repo("quickfix-client", "https://quickfix-client.onrender.com")], 4);
     expect(split.username).toBe("sam");
-    expect(split.selected.map((item) => item.repo)).toEqual(["sam/quickfix-client"]);
-    expect(split.rejected[0]?.repo).toBe("sam/react-learning");
+    expect(split.selected.map((item) => item.repo)).toEqual(["sam/quickfix-client", "sam/react-learning"]);
+    expect(split.rejected).toHaveLength(0);
+  });
+
+  it("still returns four picks when every repo shares one category", () => {
+    const repos = ["a", "b", "c", "d", "e"].map((name, index) => ({ ...repo(name), commits: (index + 1) * 10 }));
+    expect(selectTopN("sam", repos, 4).selected).toHaveLength(4);
+  });
+
+  it("recommends four projects for an account with mostly undescribed repos", () => {
+    const bare = (name: string, commits: number) => ({ ...repo(name), description: null, topics: [], homepage: null, commits });
+    const account = [
+      repo("quickfix-client", "https://quickfix-client.onrender.com"),
+      repo("proofboard", "https://proofboard-ten.vercel.app"),
+      bare("chat-app", 159),
+      bare("Portfolio", 136),
+      bare("health-monitor", 133),
+      bare("react-learning", 129),
+      bare("oss-on-ramp", 3),
+    ];
+    const split = selectTopN("sam", account, 4);
+    expect(split.selected).toHaveLength(4);
+    expect(split.rejected.find((item) => item.repo === "sam/health-monitor")?.reason).toBe("outside the top 4 ranked candidates");
   });
 
   it("produces the same shortlist for the same input", () => {
@@ -187,13 +209,6 @@ describe("selectTopN", () => {
     const second = selectTopN("sam", repos, 2);
     expect(first.selected.map((item) => item.repo)).toEqual(second.selected.map((item) => item.repo));
     expect(first.selected.map((item) => item.score)).toEqual(second.selected.map((item) => item.score));
-  });
-
-  it("caps one category at two picks when more categories exist", () => {
-    const repos = ["fe-1", "fe-2", "fe-3"].map((name, index) => ({ ...repo(name, `https://${name}.dev`), commits: (index + 1) * 10 }));
-    const split = selectTopN("sam", repos, 4);
-    expect(split.selected).toHaveLength(2);
-    expect(new Set(split.selected.map((item) => item.category)).size).toBe(1);
   });
 });
 

@@ -29,14 +29,29 @@ export function verifySession(value?: string | null): string | null {
   }
 }
 
-export function cookieFromRequest(request: Request, name: string): string | null {
+export function cookieValuesFromRequest(request: Request, name: string): string[] {
   const cookie = request.headers.get("cookie") ?? "";
-  const match = cookie.split("; ").find((item) => item.trim().startsWith(`${name}=`));
-  return match?.split("=").slice(1).join("=") ?? null;
+  return cookie
+    .split(";")
+    .map((item) => item.trim())
+    .filter((item) => item.startsWith(`${name}=`))
+    .map((item) => item.slice(name.length + 1));
+}
+
+export function cookieFromRequest(request: Request, name: string): string | null {
+  const values = cookieValuesFromRequest(request, name);
+  return values.length ? values[values.length - 1] : null;
 }
 
 export function sessionUserFromRequest(request: Request): string | null {
-  return verifySession(cookieFromRequest(request, SESSION_COOKIE));
+  // Browsers can hold two cookies with the same name (an old path or domain).
+  // Accept any valid signature instead of picking one arbitrarily and failing
+  // while the server-rendered page still looks signed in.
+  for (const value of cookieValuesFromRequest(request, SESSION_COOKIE)) {
+    const user = verifySession(value);
+    if (user) return user;
+  }
+  return null;
 }
 
 export async function sessionUser(): Promise<string | null> {

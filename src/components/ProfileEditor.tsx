@@ -57,17 +57,28 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const isOwnProfile = username.trim().toLowerCase() === initialUsername.trim().toLowerCase();
   const editable = canEdit && isOwnProfile;
   const { recommended, other } = partitionRepos(repos);
-  const suggestedRepos = recommended.slice(0, 4);
-  const ordered = [...recommended, ...other];
-  const selectedKeys = new Set(selected.map(repoKey));
-  const visibleRecommended = showAllRepos
-    ? recommended
-    : recommended.filter((repo, index) => index < 8 || selectedKeys.has(repoKey(repo.fullName)));
-  const visibleOther = showAllRepos ? other : other.filter((repo) => selectedKeys.has(repoKey(repo.fullName)));
-  const visibleRepos = [...visibleRecommended, ...visibleOther];
-  const hiddenRepoCount = ordered.length - visibleRepos.length;
   // Badges must follow the scored shortlist, not the separate display sort.
   const scoreRank = new Map(selections.map((selection, index) => [selection.repo.toLowerCase(), index]));
+  const scoredSuggestions = selections
+    .map((selection) => repos.find((repo) => repoKey(repo.fullName) === repoKey(selection.repo)))
+    .filter((repo): repo is GitHubRepo => Boolean(repo))
+    .slice(0, 4);
+  const suggestedRepos = scoredSuggestions.length ? scoredSuggestions : recommended.slice(0, 4);
+  // Put the scored picks first, then every other original repo the user owns.
+  const recommendedSorted = [...recommended].sort(
+    (a, b) =>
+      (scoreRank.get(repoKey(a.fullName)) ?? Number.MAX_SAFE_INTEGER) -
+      (scoreRank.get(repoKey(b.fullName)) ?? Number.MAX_SAFE_INTEGER),
+  );
+  const ordered = [...recommendedSorted, ...other];
+  const selectedKeys = new Set(selected.map(repoKey));
+  // All original repos are visible immediately. Forks/archived stay folded
+  // unless they are selected, so nobody has to guess that 38 more exist.
+  const visibleRecommended = recommendedSorted;
+  const visibleOther = showAllRepos
+    ? other
+    : other.filter((repo) => selectedKeys.has(repoKey(repo.fullName)));
+  const visibleRepos = [...visibleRecommended, ...visibleOther];
 
   async function load() {
     requestRef.current?.abort();
@@ -90,21 +101,52 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       const canonical = new Map(data.repos.map((repo) => [repoKey(repo.fullName), repo.fullName]));
       const savedNames = uniquePinned(data.pinned.map((item) => item.fullName))
         .map((name) => canonical.get(repoKey(name)) ?? name);
+      const suggestedNames = uniquePinned(
+        (data.selections?.selected ?? []).map((item) => canonical.get(repoKey(item.repo)) ?? item.repo),
+      );
+      // Returning curators keep their picks. If they saved fewer than four
+      // (common when the old filter only offered two), top the selection up
+      // with strong suggestions. First-time visitors get the scored top four.
+      const initialSelection = savedNames.length
+        ? uniquePinned([...savedNames, ...suggestedNames])
+        : suggestedNames;
+      const addedCount = initialSelection.filter(
+        (name) => !savedNames.some((saved) => repoKey(saved) === repoKey(name)),
+      ).length;
       setRepos(data.repos);
       setSelections(data.selections?.selected ?? []);
-      setSelected(savedNames);
-      setStories(Object.fromEntries(
-        data.pinned.map((item) => [repoKey(item.fullName), item.story]),
-      ));
+      setSelected(initialSelection);
+      setStories((current) => {
+        const next: Record<string, string> = {
+          ...current,
+          ...Object.fromEntries(data.pinned.map((item) => [repoKey(item.fullName), item.story])),
+        };
+        for (const name of initialSelection) {
+          const key = repoKey(name);
+          if (!next[key]) {
+            const repo = data.repos.find((item) => repoKey(item.fullName) === key);
+            if (repo?.description) next[key] = repo.description;
+          }
+        }
+        return next;
+      });
       setDemoUrls(Object.fromEntries(
         data.pinned
           .filter((item) => item.demoUrl)
           .map((item) => [repoKey(item.fullName), item.demoUrl as string]),
       ));
       setShowAllRepos(false);
-      setStatus(data.repos.length
-        ? `Found ${data.repos.length} public projects. We highlighted the strongest ones below.`
-        : "No public projects found. Add one on GitHub, then press “Find my projects” again.");
+      setStatus(
+        data.repos.length
+          ? savedNames.length
+            ? addedCount > 0
+              ? `Found ${data.repos.length} public projects. Kept your saved picks and added ${addedCount} suggestion${addedCount === 1 ? "" : "s"} to fill four — uncheck any you don't want, then save.`
+              : `Found ${data.repos.length} public projects. Your saved picks are selected — adjust them and save.`
+            : initialSelection.length
+              ? `Found ${data.repos.length} public projects. We selected the strongest ${initialSelection.length} — uncheck any you don't want.`
+              : `Found ${data.repos.length} public projects. Choose any project below.`
+          : "No public projects found. Add one on GitHub, then press “Find my projects” again.",
+      );
     } catch (error) {
       if (controller.signal.aborted) return;
       setStatus(error instanceof Error ? error.message : "Failed to load");
@@ -122,6 +164,22 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     return () => requestRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The page and the API can disagree if an old session cookie was left
+  // behind. Surface that before the user writes four stories and only then
+  // discovers the save would have returned 401.
+  useEffect(() => {
+    if (!canEdit) return;
+    let cancelled = false;
+    fetch("/api/me", { cache: "no-store", credentials: "same-origin" })
+      .then((response) => {
+        if (!cancelled && response.status === 401) setAuthError(true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canEdit]);
 
   function toggle(fullName: string) {
     const key = repoKey(fullName);
@@ -280,7 +338,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           </button>
           {editable && (
             <button onClick={quickFill} disabled={loading || repos.length === 0} className="btn btn-ghost pressable">
-              Select suggestions for me
+              Select the top 4 for me
             </button>
           )}
           <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost pressable">
@@ -321,12 +379,19 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
       {!loading && repos.length > 0 && (
         <section className="surface p-5">
-          <div>
-            <span className="eyebrow">A good place to start</span>
-            <h2 className="mt-2 text-[18px] font-semibold">Start with these projects</h2>
-            <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
-              Based on public GitHub details. You choose the final four; nothing is published until you save.
-            </p>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span className="eyebrow">A good place to start</span>
+              <h2 className="mt-2 text-[18px] font-semibold">Start with these projects</h2>
+              <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-muted">
+                Based on public GitHub details. You choose the final four; nothing is published until you save.
+              </p>
+            </div>
+            {editable && suggestedRepos.length > 0 && (
+              <button onClick={quickFill} className="btn btn-ghost pressable shrink-0">
+                Use these {suggestedRepos.length}
+              </button>
+            )}
           </div>
           {suggestedRepos.length > 0 ? (
             <ol className="mt-5 space-y-2">
@@ -352,7 +417,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
             </p>
           )}
           <p className="mt-4 text-[14px] text-faint">
-            Tick the projects you want to show. You can change this any time.
+            Every original repository is listed below. Tick any four — your choice, not ours.
           </p>
         </section>
       )}
@@ -456,7 +521,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         })}
       </div>
 
-      {(showAllRepos || hiddenRepoCount > 0) && ordered.length > 8 && (
+      {other.length > 0 && (
         <button
           type="button"
           onClick={() => setShowAllRepos((current) => !current)}
@@ -464,7 +529,9 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           aria-expanded={showAllRepos}
         >
           {showAllRepos ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-          {showAllRepos ? "Show fewer" : `Show all ${ordered.length} repositories`}
+          {showAllRepos
+            ? "Show fewer repositories"
+            : `Show all ${ordered.length} repositories (${other.length} more)`}
         </button>
       )}
 

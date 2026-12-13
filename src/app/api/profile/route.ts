@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchGitHubProfile, invalidateGitHubProfile } from "@/lib/github";
 import { cachedJson, distributedRateLimit } from "@/lib/http";
-import { sessionUserFromRequest } from "@/lib/session";
+import { cookieValuesFromRequest, sessionUserFromRequest, SESSION_COOKIE } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
 import { selectTopN } from "@/lib/transform";
 import { redisDelete, redisGet, redisSet } from "@/lib/redis";
@@ -10,7 +10,7 @@ import { redisDelete, redisGet, redisSet } from "@/lib/redis";
 export const runtime = "nodejs";
 
 const responseCache = new Map<string, { body: object; expires: number }>();
-const CACHE_VERSION = "v8";
+const CACHE_VERSION = "v9";
 const RESPONSE_CACHE_MS = 60_000;
 
 export async function GET(request: Request) {
@@ -19,7 +19,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
-  const username = new URL(request.url).searchParams.get("username")?.trim() || "samakshg11";
+  const username = new URL(request.url).searchParams.get("username")?.trim();
+  if (!username || !/^[A-Za-z0-9-]{1,39}$/.test(username)) {
+    return NextResponse.json({ error: "A valid GitHub username is required" }, { status: 400 });
+  }
   const cacheKey = username.toLowerCase();
 
   // Saved projects are tiny and change on every save, so always read them
@@ -115,7 +118,14 @@ function dedupePinned(
 
 export async function POST(request: Request) {
   const user = sessionUserFromRequest(request);
-  if (!user) return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  if (!user) {
+    // Distinguish "no cookie at all" from "cookie present but invalid" so a
+    // production 401 can be diagnosed without guessing.
+    console.warn("[profile] unauthorized save", {
+      sessionCookies: cookieValuesFromRequest(request, SESSION_COOKIE).length,
+    });
+    return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  }
 
   const parsed = saveSchema.safeParse(await request.json());
   if (!parsed.success) {
