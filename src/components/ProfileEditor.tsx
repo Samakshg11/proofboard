@@ -173,7 +173,10 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     let cancelled = false;
     fetch("/api/me", { cache: "no-store", credentials: "same-origin" })
       .then((response) => {
-        if (!cancelled && response.status === 401) setAuthError(true);
+        if (!cancelled && response.status === 401) {
+          setAuthError(true);
+          setStatus("Your saved session is no longer valid. Sign in again to save your profile.");
+        }
       })
       .catch(() => {});
     return () => {
