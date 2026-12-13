@@ -175,6 +175,7 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
 
     // Write inside an interactive transaction: this works on Supabase's
     // session pooler and guarantees the profile never ends up half-saved.
+    // Bound it so a stuck pooled connection fails loudly instead of hanging.
     await prisma.$transaction(async (tx) => {
       await tx.project.deleteMany({ where: { userId: user.id } });
       if (clean.length) {
@@ -196,7 +197,7 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
           })),
         });
       }
-    });
+    }, { maxWait: 5_000, timeout: 10_000 });
 
     // Read the rows back so a caller can never report success for data that
     // did not actually persist.
@@ -249,7 +250,7 @@ export async function probeStoreWrite(): Promise<string> {
           ],
         });
         throw new Error("proofboard-probe-rollback");
-      })
+      }, { maxWait: 3_000, timeout: 5_000 })
       .catch((error: unknown) => {
         if (error instanceof Error && error.message === "proofboard-probe-rollback") return;
         throw error;

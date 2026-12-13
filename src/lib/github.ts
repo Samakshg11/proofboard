@@ -40,7 +40,12 @@ export type GitHubProfileData = {
 };
 
 function getClient() {
-  return new Octokit({ auth: process.env.GITHUB_TOKEN || undefined });
+  // A stalled GitHub connection must not hold a serverless function (and the
+  // in-flight cache entry) open forever. Fail fast and fall back to a snapshot.
+  return new Octokit({
+    auth: process.env.GITHUB_TOKEN || undefined,
+    request: { timeout: 12_000 },
+  });
 }
 
 async function loadSnapshot(username: string): Promise<GitHubProfileData | null> {
