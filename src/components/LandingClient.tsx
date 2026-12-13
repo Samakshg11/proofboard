@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { AuthNotice } from "@/components/AuthNotice";
 
 const TealProofBoardLanding = dynamic(
   () => import("@/components/ui/teal-treasury-landing"),
@@ -11,17 +10,15 @@ const TealProofBoardLanding = dynamic(
   },
 );
 
-export default function LandingClient({ authError }: { authError?: string | null }) {
+export default function LandingClient() {
   return (
-    <>
-      <AuthNotice error={authError} />
-      <TealProofBoardLanding
+    <TealProofBoardLanding
       brand="ProofBoard"
       palette="teal"
       hero={{
         title: "Your *résumé* says you built it.\nThis *shows* it.",
-        text: "Connect GitHub, curate four projects and share one link that shows your live work, real commits and merged pull requests.",
-        primary: { label: "Build your profile", href: "/api/auth/github" },
+        text: "Enter a GitHub username, curate four projects and share one link that shows the work behind the profile.",
+        primary: { label: "Build your profile", href: "/dashboard" },
         secondary: { label: "See a live example", href: "/profile/samakshg11" },
       }}
       benefits={{
@@ -37,8 +34,8 @@ export default function LandingClient({ authError }: { authError?: string | null
         label: "How it works",
         items: [
           {
-            title: "Connect your work",
-            text: "Connect GitHub, choose four strong projects and add one honest line to each. Live demo links are detected automatically and source is always one click away.",
+            title: "Find your work",
+            text: "Enter a username and we load every public repository. Choose four strong projects and add one honest line to each.",
           },
           {
             title: "Curate with intent",
@@ -82,7 +79,7 @@ export default function LandingClient({ authError }: { authError?: string | null
       }}
       onGetStarted={() => {
         if (typeof window !== "undefined") {
-          window.location.assign("/api/auth/github");
+          window.location.assign("/dashboard");
         }
         return true;
       }}
@@ -103,14 +100,13 @@ export default function LandingClient({ authError }: { authError?: string | null
       footer={{
         columns: [
           { title: "Product", links: [{ label: "Proof profiles", href: "#features" }, { label: "Explore builders", href: "/explore" }, { label: "Example profile", href: "/profile/samakshg11" }, { label: "FAQ", href: "#faq" }] },
-          { title: "Builders", links: [{ label: "Build your profile", href: "/dashboard" }, { label: "Sign in with GitHub", href: "/api/auth/github" }, { label: "Saved projects", href: "/dashboard" }] },
+          { title: "Builders", links: [{ label: "Build your profile", href: "/dashboard" }, { label: "Saved projects", href: "/dashboard" }] },
           { title: "Why proof", links: [{ label: "How it works", href: "#features" }, { label: "Signals behind work", href: "#evidence" }, { label: "Access", href: "#pricing" }] },
           { title: "Company", links: [{ label: "Terms", href: "/terms" }, { label: "Privacy", href: "/privacy" }, { label: "Disclosures", href: "/disclosures" }] },
           { title: "Resources", links: [{ label: "Help center", href: "#faq" }, { label: "Source", href: "https://github.com/Samakshg11/proofboard" }] },
         ],
         legal: "ProofBoard is a product demo and this page is a template. Nothing here is an offer, endorsement or guarantee of work. Project names, counts and stories are illustrative; connect GitHub to see your own public proof.",
       }}
-      />
-    </>
+    />
   );
 }

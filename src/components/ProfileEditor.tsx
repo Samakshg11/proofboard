@@ -35,7 +35,9 @@ function uniquePinned(names: string[]): string[] {
   }).slice(0, 4);
 }
 
-export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: string; canEdit: boolean }) {
+const USERNAME_PATTERN = /^[A-Za-z0-9-]{1,39}$/;
+
+export function ProfileEditor({ initialUsername }: { initialUsername: string }) {
   const [username, setUsername] = useState(initialUsername);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -47,15 +49,15 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const [loading, setLoading] = useState(false);
   const [suggesting, setSuggesting] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [authError, setAuthError] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [loadedOnce, setLoadedOnce] = useState(false);
   const [showAllRepos, setShowAllRepos] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
 
-  // Signed-in users may browse any username, but can only save their own profile.
-  const isOwnProfile = username.trim().toLowerCase() === initialUsername.trim().toLowerCase();
-  const editable = canEdit && isOwnProfile;
+  // Profile curation is intentionally public: a visitor can enter any public
+  // GitHub username, curate that account's public work, and save the result.
+  // OAuth is not part of this flow.
+  const editable = USERNAME_PATTERN.test(username.trim());
   const { recommended, other } = partitionRepos(repos);
   // Badges must follow the scored shortlist, not the separate display sort.
   const scoreRank = new Map(selections.map((selection, index) => [selection.repo.toLowerCase(), index]));
@@ -81,6 +83,13 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const visibleRepos = [...visibleRecommended, ...visibleOther];
 
   async function load() {
+    const enteredUsername = username.trim();
+    if (!USERNAME_PATTERN.test(enteredUsername)) {
+      setStatus("Enter a valid GitHub username first.");
+      setRepos([]);
+      setLoadedOnce(true);
+      return;
+    }
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -89,7 +98,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     setStatus("");
     setSuggestions({});
     try {
-      const response = await fetch(`/api/profile?username=${encodeURIComponent(username)}`, {
+      const response = await fetch(`/api/profile?username=${encodeURIComponent(enteredUsername)}`, {
         signal: controller.signal,
         cache: "no-store",
       });
@@ -160,29 +169,14 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   useEffect(() => {
+    if (!USERNAME_PATTERN.test(username.trim())) {
+      setLoadedOnce(false);
+      return;
+    }
     void load();
     return () => requestRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // The page and the API can disagree if an old session cookie was left
-  // behind. Surface that before the user writes four stories and only then
-  // discovers the save would have returned 401.
-  useEffect(() => {
-    if (!canEdit) return;
-    let cancelled = false;
-    fetch("/api/me", { cache: "no-store", credentials: "same-origin" })
-      .then((response) => {
-        if (!cancelled && response.status === 401) {
-          setAuthError(true);
-          setStatus("Your saved session is no longer valid. Sign in again to save your profile.");
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [canEdit]);
 
   function toggle(fullName: string) {
     const key = repoKey(fullName);
@@ -234,13 +228,11 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }
 
   async function save() {
-    setAuthError(false);
     setJustSaved(false);
     setStatus("");
 
     if (!editable) {
-      setAuthError(true);
-      setStatus("Sign in with GitHub to publish your profile.");
+      setStatus("Enter a valid GitHub username first.");
       return;
     }
 
@@ -250,7 +242,6 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       const response = await fetch("/api/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
         body: JSON.stringify({
           username,
           pinned: chosen.map((fullName) => ({
@@ -260,12 +251,6 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
           })),
         }),
       });
-
-      if (response.status === 401) {
-        setAuthError(true);
-        setStatus("Your GitHub session expired. Sign in again to save your profile.");
-        return;
-      }
 
       const data = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -324,18 +309,16 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
       <div className="surface p-5">
         <div className="flex flex-wrap items-end gap-3">
-          {!editable && (
-            <label className="min-w-[220px] flex-1">
-              <span className="label">GitHub username</span>
-              <input
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                aria-label="GitHub username"
-                spellCheck={false}
-                className="field mt-2"
-              />
-            </label>
-          )}
+          <label className="min-w-[220px] flex-1">
+            <span className="label">GitHub username</span>
+            <input
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              aria-label="GitHub username"
+              spellCheck={false}
+              className="field mt-2"
+            />
+          </label>
           <button onClick={load} disabled={loading} className="btn btn-ghost pressable">
             {loading ? <Loader2 size={15} className="animate-spin" /> : "Find my projects"}
           </button>
@@ -344,15 +327,17 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
               Select the top 4 for me
             </button>
           )}
-          <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost pressable">
-            View profile <ExternalLink size={13} />
-          </Link>
+          {editable && (
+            <Link href={`/profile/${username}`} target="_blank" className="btn btn-ghost pressable">
+              View profile <ExternalLink size={13} />
+            </Link>
+          )}
         </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <p aria-live="polite" className={`mono min-h-4 text-[14px] ${authError ? "text-accent" : "text-faint"}`}>{status}</p>
+          <p aria-live="polite" className="mono min-h-4 text-[14px] text-faint">{status}</p>
           {justSaved && (
             <Link href={`/profile/${username}`} target="_blank" className="inline-flex items-center gap-1 text-[14px] text-accent hover:underline">
               View public profile <ExternalLink size={12} />
@@ -542,16 +527,10 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         <div className="sticky bottom-4 z-30">
           <div className="slide-up flex items-center justify-between gap-3 rounded-full border border-white/[0.12] bg-black/80 px-4 py-2.5 shadow-[0_24px_48px_-24px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
             <span className="mono text-[14px] text-muted">{selected.length} of 4 selected</span>
-            {authError ? (
-              <a href="/api/auth/github" className="btn btn-primary pressable">
-                Sign in again <ExternalLink size={14} />
-              </a>
-            ) : (
-              <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary pressable">
-                {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                {saving ? "Saving…" : justSaved ? "Saved ✓" : "Save my profile"}
-              </button>
-            )}
+            <button onClick={save} disabled={saving || loading || selected.length === 0} className="btn btn-primary pressable">
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              {saving ? "Saving…" : justSaved ? "Saved ✓" : "Save my profile"}
+            </button>
           </div>
         </div>
       )}

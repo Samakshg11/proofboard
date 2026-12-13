@@ -262,7 +262,7 @@ const DEFAULT_PRICING_ITEMS = [
 
 const DEFAULT_FAQ: TtlFaq[] = [
   { q: "How are live demos detected?", a: "ProofBoard reads your GitHub homepage and README for live links, then lets you confirm or replace them in the editor. Nothing is published until you save." },
-  { q: "How long does setup take?", a: "The demo editor opens instantly. Sign in with GitHub and your profile can be published in a few minutes." },
+  { q: "How long does setup take?", a: "The editor opens instantly. Enter a GitHub username, choose up to four public projects, and publish the profile in a few minutes." },
   { q: "Can I choose what appears?", a: "Yes. You choose up to four projects, write the story and decide which demo link visitors see." },
   { q: "Does this replace my résumé?", a: "No. It gives your résumé a credible companion: one link that shows the work instead of just describing it." },
   { q: "Where does the activity data come from?", a: "Activity comes from public GitHub data: commits, merged pull requests and contribution patterns. Forks with little activity are filtered out." },

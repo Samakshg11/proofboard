@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { fetchGitHubProfile, invalidateGitHubProfile } from "@/lib/github";
 import { cachedJson, distributedRateLimit } from "@/lib/http";
-import { cookieValuesFromRequest, sessionUserFromRequest, SESSION_COOKIE } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
 import { selectTopN } from "@/lib/transform";
 import { redisDelete, redisGet, redisSet } from "@/lib/redis";
@@ -82,7 +81,7 @@ export async function GET(request: Request) {
 }
 
 const saveSchema = z.object({
-  username: z.string().min(1).max(39),
+  username: z.string().trim().regex(/^[A-Za-z0-9-]{1,39}$/, "Enter a valid GitHub username"),
   pinned: z
     .array(
       z.object({
@@ -117,24 +116,28 @@ function dedupePinned(
 }
 
 export async function POST(request: Request) {
-  const user = sessionUserFromRequest(request);
-  if (!user) {
-    // Distinguish "no cookie at all" from "cookie present but invalid" so a
-    // production 401 can be diagnosed without guessing.
-    console.warn("[profile] unauthorized save", {
-      sessionCookies: cookieValuesFromRequest(request, SESSION_COOKIE).length,
-    });
-    return NextResponse.json({ error: "Sign in required" }, { status: 401 });
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
+  if (!(await distributedRateLimit(`profile-save:${ip}`, 30))) {
+    return NextResponse.json({ error: "Too many saves. Please try again shortly." }, { status: 429 });
   }
 
-  const parsed = saveSchema.safeParse(await request.json());
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+  const parsed = saveSchema.safeParse(payload);
   if (!parsed.success) {
     const message = parsed.error.issues[0]?.message ?? "Invalid payload";
     return NextResponse.json({ error: message }, { status: 400 });
   }
-  // The store and the editor are case-insensitive; the write guard must be too.
-  if (parsed.data.username.trim().toLowerCase() !== user.trim().toLowerCase()) {
-    return NextResponse.json({ error: "You can only edit your own profile" }, { status: 403 });
+  const username = parsed.data.username.trim();
+  const usernameKey = username.toLowerCase();
+  // A public curator can only pin repositories belonging to the username
+  // being edited. This keeps the no-login flow safe from arbitrary repo links.
+  if (parsed.data.pinned.some((item) => item.fullName.split("/")[0].toLowerCase() !== usernameKey)) {
+    return NextResponse.json({ error: "Choose projects owned by this GitHub username" }, { status: 400 });
   }
 
   const pinned = dedupePinned(parsed.data.pinned);
@@ -146,11 +149,11 @@ export async function POST(request: Request) {
   }
 
   try {
-    const saved = await saveSavedProfile(user, pinned);
-    const cacheKey = user.trim().toLowerCase();
+    const saved = await saveSavedProfile(username, pinned);
+    const cacheKey = usernameKey;
     responseCache.delete(cacheKey);
     await Promise.all([
-      invalidateGitHubProfile(user),
+      invalidateGitHubProfile(username),
       redisDelete(`proofboard:profile:${CACHE_VERSION}:${cacheKey}`),
     ]);
     return NextResponse.json({ ok: true, saved });

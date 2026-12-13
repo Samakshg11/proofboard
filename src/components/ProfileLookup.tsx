@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 
 /**
- * You do not need an account (or a GitHub login) to read a public profile.
- * This gives people a way in when they only want to look around.
+ * Public profiles are available by username. No account or GitHub login is
+ * required for looking up or curating public work.
  */
 export function ProfileLookup({ defaultValue = "" }: { defaultValue?: string }) {
   const [username, setUsername] = useState(defaultValue);
@@ -22,7 +22,7 @@ export function ProfileLookup({ defaultValue = "" }: { defaultValue?: string }) 
       className="mt-8 border-t border-white/[0.12] pt-6"
     >
       <label className="block">
-        <span className="label">Just looking? Open a public profile</span>
+        <span className="label">Open a public profile</span>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input
             value={username}
@@ -39,7 +39,7 @@ export function ProfileLookup({ defaultValue = "" }: { defaultValue?: string }) 
         </div>
       </label>
       <p className="mt-2 text-[14px] text-faint">
-        Reading is always public. Sign in only when you want to edit your own four projects.
+        Enter a username to load public projects and choose up to four to publish.
       </p>
     </form>
   );
