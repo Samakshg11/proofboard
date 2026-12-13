@@ -54,6 +54,11 @@ export function sortReposByQuality<T extends {
 // Names that *suggest* a learning exercise. They are down-ranked, never hidden:
 // a repo named "portfolio" or "chat-app" can still be someone's best work.
 const LEARNING_NAME = /(learn|tutorial|practice|clone|playground|assignment|bootcamp|course|sample|exercise|demo|test|todo|calculator|hello|leetcode|dsa|my-first)/i;
+// Generic implementation labels are useful for finding a repo, but are weak
+// evidence of a distinctive shipped project when GitHub provides no description
+// or topics. They remain selectable; this only prevents them winning on commit
+// volume alone.
+const GENERIC_NAME = /^(chat[-_ ]?app|cms[-_ ]?backend|frontend[-_ ]?backend|user[-_ ]?management|admin[-_ ]?dashboard|weather[-_ ]?app|e[-_ ]?commerce|my[-_ ]?portfolio)$/i;
 
 export function isProjectLike(repo: GitHubRepo): boolean {
   if (repo.archived) return false;
@@ -259,7 +264,13 @@ export function selectTopN(
       const scoring = toScoringRepo(repo);
       const result = scoreRepo(scoring);
       const base = finalScore(scoring, llmScores?.[repo.fullName]);
-      const final = LEARNING_NAME.test(repo.name) ? base * 0.75 : base;
+      const genericUndescribed =
+        GENERIC_NAME.test(repo.name) && !repo.description?.trim() && repo.topics.length === 0;
+      const final = LEARNING_NAME.test(repo.name)
+        ? base * 0.75
+        : genericUndescribed
+          ? base * 0.8
+          : base;
       return { repo, result, final };
     })
     .sort((a, b) => b.final - a.final);

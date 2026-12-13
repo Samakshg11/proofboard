@@ -200,7 +200,14 @@ describe("selectTopN", () => {
     ];
     const split = selectTopN("sam", account, 4);
     expect(split.selected).toHaveLength(4);
-    expect(split.rejected.find((item) => item.repo === "sam/health-monitor")?.reason).toBe("outside the top 4 ranked candidates");
+    expect(split.rejected.find((item) => item.repo === "sam/chat-app")?.reason).toBe("outside the top 4 ranked candidates");
+  });
+
+  it("does not let generic undescribed apps outrank presentable work on commits alone", () => {
+    const generic = { ...repo("chat-app"), description: null, topics: [], homepage: "https://chat.example", commits: 159 };
+    const portfolio = { ...repo("Portfolio"), description: null, topics: [], homepage: "https://portfolio.example", language: "HTML", commits: 136 };
+    const split = selectTopN("sam", [generic, portfolio], 1);
+    expect(split.selected[0]?.repo).toBe("sam/Portfolio");
   });
 
   it("produces the same shortlist for the same input", () => {

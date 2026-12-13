@@ -10,7 +10,7 @@ import { redisDelete, redisGet, redisSet } from "@/lib/redis";
 export const runtime = "nodejs";
 
 const responseCache = new Map<string, { body: object; expires: number }>();
-const CACHE_VERSION = "v9";
+const CACHE_VERSION = "v10";
 const RESPONSE_CACHE_MS = 60_000;
 
 export async function GET(request: Request) {
