@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { fetchGitHubProfile } from "@/lib/github";
+import { fetchGitHubProfile, invalidateGitHubProfile } from "@/lib/github";
 import { cachedJson, distributedRateLimit } from "@/lib/http";
 import { sessionUserFromRequest } from "@/lib/session";
 import { getSavedProfile, saveSavedProfile } from "@/lib/store";
@@ -83,13 +83,35 @@ const saveSchema = z.object({
   pinned: z
     .array(
       z.object({
-        fullName: z.string().min(1).max(100),
+        fullName: z
+          .string()
+          .min(3)
+          .max(100)
+          .regex(/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, "Use the Owner/repo name"),
         story: z.string().max(280),
         demoUrl: z.string().url().max(300).optional().nullable(),
       }),
     )
     .max(4, "Choose up to four projects"),
 });
+
+/** The same repo can arrive twice with different casing after a re-save. */
+function dedupePinned(
+  pinned: { fullName: string; story: string; demoUrl?: string | null }[],
+) {
+  const seen = new Set<string>();
+  return pinned.flatMap((item) => {
+    const fullName = item.fullName.trim();
+    const key = fullName.toLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{
+      fullName,
+      story: item.story.trim().slice(0, 280),
+      demoUrl: item.demoUrl?.trim() || null,
+    }];
+  });
+}
 
 export async function POST(request: Request) {
   const user = sessionUserFromRequest(request);
@@ -105,10 +127,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "You can only edit your own profile" }, { status: 403 });
   }
 
+  const pinned = dedupePinned(parsed.data.pinned);
+  if (pinned.length !== parsed.data.pinned.length) {
+    return NextResponse.json(
+      { error: "Each project can only be selected once. Refresh and try again." },
+      { status: 400 },
+    );
+  }
+
   try {
-    const saved = await saveSavedProfile(user, parsed.data.pinned);
-    responseCache.delete(user.trim().toLowerCase());
-    await redisDelete(`proofboard:profile:${CACHE_VERSION}:${user.trim().toLowerCase()}`);
+    const saved = await saveSavedProfile(user, pinned);
+    const cacheKey = user.trim().toLowerCase();
+    responseCache.delete(cacheKey);
+    await Promise.all([
+      invalidateGitHubProfile(user),
+      redisDelete(`proofboard:profile:${CACHE_VERSION}:${cacheKey}`),
+    ]);
     return NextResponse.json({ ok: true, saved });
   } catch (error) {
     // A failed save must be visible. Never answer ok:true for data that did

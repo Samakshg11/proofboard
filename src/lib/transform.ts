@@ -313,8 +313,16 @@ export function selectRepos(repos: GitHubRepo[], pinned: { fullName: string }[])
 
   // Saved picks are authoritative. They must never be silently dropped just
   // because GitHub returned a different case or temporarily omitted a repo.
-  return pinned.slice(0, 4).map((item) => {
-    const match = repos.find((repo) => repo.fullName.toLowerCase() === item.fullName.toLowerCase());
+  const seen = new Set<string>();
+  const chosen = pinned.filter((item) => {
+    const key = item.fullName.trim().toLowerCase();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 4);
+
+  return chosen.map((item) => {
+    const match = repos.find((repo) => repo.fullName.toLowerCase() === item.fullName.trim().toLowerCase());
     if (match) return match;
 
     const name = item.fullName.split("/").pop() || "project";

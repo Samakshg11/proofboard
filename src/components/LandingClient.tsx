@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { AuthNotice } from "@/components/AuthNotice";
 
 const TealProofBoardLanding = dynamic(
   () => import("@/components/ui/teal-treasury-landing"),
@@ -10,9 +11,11 @@ const TealProofBoardLanding = dynamic(
   },
 );
 
-export default function LandingClient() {
+export default function LandingClient({ authError }: { authError?: string | null }) {
   return (
-    <TealProofBoardLanding
+    <>
+      <AuthNotice error={authError} />
+      <TealProofBoardLanding
       brand="ProofBoard"
       palette="teal"
       hero={{
@@ -107,6 +110,7 @@ export default function LandingClient() {
         ],
         legal: "ProofBoard is a product demo and this page is a template. Nothing here is an offer, endorsement or guarantee of work. Project names, counts and stories are illustrative; connect GitHub to see your own public proof.",
       }}
-    />
+      />
+    </>
   );
 }

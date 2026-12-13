@@ -3,7 +3,7 @@ import path from "node:path";
 import { Octokit } from "@octokit/rest";
 import { dailyCounts, toGrid } from "@/lib/activity";
 import { sortReposByQuality } from "@/lib/transform";
-import { redisGet, redisSet } from "@/lib/redis";
+import { redisDelete, redisGet, redisSet } from "@/lib/redis";
 
 export type GitHubRepo = {
   fullName: string;
@@ -95,11 +95,19 @@ async function loadSnapshot(username: string): Promise<GitHubProfileData | null>
 // The profile page renders on every request. Cache the (rate-limit costly)
 // GitHub result for a few minutes so a burst of demo visitors does not
 // exhaust the API. Keyed case-insensitively.
-const CACHE_VERSION = "v8";
+export const GITHUB_CACHE_VERSION = "v8";
 const cache = new Map<string, { data: GitHubProfileData; expires: number; staleUntil: number }>();
 const inFlight = new Map<string, Promise<GitHubProfileData>>();
 const CACHE_MS = 5 * 60 * 1000;
 const STALE_GRACE_MS = 30 * 60 * 1000;
+
+/** Drop cached GitHub data after a save so a newly pinned repo appears at once. */
+export async function invalidateGitHubProfile(username: string) {
+  const key = username.trim().toLowerCase();
+  cache.delete(key);
+  inFlight.delete(key);
+  await redisDelete(`proofboard:github:${GITHUB_CACHE_VERSION}:${key}`);
+}
 
 export async function fetchGitHubProfile(username: string): Promise<GitHubProfileData> {
   const key = username.trim().toLowerCase();
@@ -113,7 +121,7 @@ export async function fetchGitHubProfile(username: string): Promise<GitHubProfil
     return hit.data;
   }
 
-  const shared = await redisGet<GitHubProfileData>(`proofboard:github:${CACHE_VERSION}:${key}`);
+  const shared = await redisGet<GitHubProfileData>(`proofboard:github:${GITHUB_CACHE_VERSION}:${key}`);
   if (shared) {
     const now = Date.now();
     cache.set(key, { data: shared, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
@@ -130,7 +138,7 @@ function refreshGitHubProfile(key: string, username: string): Promise<GitHubProf
     .then((data) => {
       const now = Date.now();
       cache.set(key, { data, expires: now + CACHE_MS, staleUntil: now + CACHE_MS + STALE_GRACE_MS });
-      void redisSet(`proofboard:github:${CACHE_VERSION}:${key}`, data, Math.ceil((CACHE_MS + STALE_GRACE_MS) / 1000));
+      void redisSet(`proofboard:github:${GITHUB_CACHE_VERSION}:${key}`, data, Math.ceil((CACHE_MS + STALE_GRACE_MS) / 1000));
       return data;
     })
     .finally(() => inFlight.delete(key));

@@ -48,12 +48,32 @@ export function newState() {
   return randomBytes(16).toString("hex");
 }
 
-export function githubAuthUrl(state: string) {
+/**
+ * The origin the browser actually used for this request.
+ *
+ * Auth cookies and the OAuth `state` cookie only exist on the host that set
+ * them. Redirecting through NEXT_PUBLIC_APP_URL breaks login whenever the app
+ * is served on another host (localhost, preview deployments, a custom domain):
+ * the cookie lands on one host and the next request goes to another. Deriving
+ * the origin from the request keeps every hop on the same host.
+ */
+export function appOrigin(request: Request) {
+  try {
+    const origin = new URL(request.url).origin;
+    if (origin && origin !== "null") return origin;
+  } catch {
+    // Fall through to the configured URL.
+  }
+  return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+}
+
+export function githubAuthUrl(state: string, origin?: string) {
   const id = process.env.GITHUB_CLIENT_ID;
   if (!id) return null;
+  const base = origin || process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   const params = new URLSearchParams({
     client_id: id,
-    redirect_uri: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/auth/github/callback`,
+    redirect_uri: `${base}/api/auth/github/callback`,
     scope: "read:user",
     state,
   });

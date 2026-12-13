@@ -20,6 +20,21 @@ type ApiResponse = {
 
 const STORY_LIMIT = 280;
 
+// GitHub returns `Owner/repo`, but a saved pin can arrive with different
+// casing (or from an older save). Every comparison uses this key so a pinned
+// project always renders as selected instead of silently disappearing.
+const repoKey = (fullName: string) => fullName.trim().toLowerCase();
+
+function uniquePinned(names: string[]): string[] {
+  const seen = new Set<string>();
+  return names.filter((name) => {
+    const key = repoKey(name);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, 4);
+}
+
 export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: string; canEdit: boolean }) {
   const [username, setUsername] = useState(initialUsername);
   const [repos, setRepos] = useState<GitHubRepo[]>([]);
@@ -44,10 +59,11 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   const { recommended, other } = partitionRepos(repos);
   const suggestedRepos = recommended.slice(0, 4);
   const ordered = [...recommended, ...other];
+  const selectedKeys = new Set(selected.map(repoKey));
   const visibleRecommended = showAllRepos
     ? recommended
-    : recommended.filter((repo, index) => index < 8 || selected.includes(repo.fullName));
-  const visibleOther = showAllRepos ? other : other.filter((repo) => selected.includes(repo.fullName));
+    : recommended.filter((repo, index) => index < 8 || selectedKeys.has(repoKey(repo.fullName)));
+  const visibleOther = showAllRepos ? other : other.filter((repo) => selectedKeys.has(repoKey(repo.fullName)));
   const visibleRepos = [...visibleRecommended, ...visibleOther];
   const hiddenRepoCount = ordered.length - visibleRepos.length;
   // Badges must follow the scored shortlist, not the separate display sort.
@@ -62,15 +78,29 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     setStatus("");
     setSuggestions({});
     try {
-      const response = await fetch(`/api/profile?username=${encodeURIComponent(username)}`, { signal: controller.signal });
+      const response = await fetch(`/api/profile?username=${encodeURIComponent(username)}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      });
       const data = (await response.json()) as ApiResponse & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "Failed to load");
       if (controller.signal.aborted) return;
+      // Map saved pins onto GitHub's canonical spelling so the checkbox,
+      // story field and the "N of 4 selected" count all agree.
+      const canonical = new Map(data.repos.map((repo) => [repoKey(repo.fullName), repo.fullName]));
+      const savedNames = uniquePinned(data.pinned.map((item) => item.fullName))
+        .map((name) => canonical.get(repoKey(name)) ?? name);
       setRepos(data.repos);
       setSelections(data.selections?.selected ?? []);
-      setSelected(data.pinned.map((item) => item.fullName));
-      setStories(Object.fromEntries(data.pinned.map((item) => [item.fullName, item.story])));
-      setDemoUrls(Object.fromEntries(data.pinned.filter((item) => item.demoUrl).map((item) => [item.fullName, item.demoUrl as string])));
+      setSelected(savedNames);
+      setStories(Object.fromEntries(
+        data.pinned.map((item) => [repoKey(item.fullName), item.story]),
+      ));
+      setDemoUrls(Object.fromEntries(
+        data.pinned
+          .filter((item) => item.demoUrl)
+          .map((item) => [repoKey(item.fullName), item.demoUrl as string]),
+      ));
       setShowAllRepos(false);
       setStatus(data.repos.length
         ? `Found ${data.repos.length} public projects. We highlighted the strongest ones below.`
@@ -94,15 +124,16 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
   }, []);
 
   function toggle(fullName: string) {
-    if (selected.includes(fullName)) {
-      setSelected(selected.filter((item) => item !== fullName));
+    const key = repoKey(fullName);
+    if (selectedKeys.has(key)) {
+      setSelected(selected.filter((item) => repoKey(item) !== key));
       return;
     }
     if (selected.length >= 4) {
       setStatus("You can show up to four projects. Uncheck one to choose a different one.");
       return;
     }
-    setSelected([...selected, fullName]);
+    setSelected(uniquePinned([...selected, fullName]));
   }
 
   function quickFill() {
@@ -112,7 +143,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
     setStories((current) => {
       const next = { ...current };
       for (const repo of top) {
-        if (!next[repo.fullName]) next[repo.fullName] = repo.description ?? "";
+        const key = repoKey(repo.fullName);
+        if (!next[key]) next[key] = repo.description ?? "";
       }
       return next;
     });
@@ -151,6 +183,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       return;
     }
 
+    const chosen = uniquePinned(selected);
     setSaving(true);
     try {
       const response = await fetch("/api/profile", {
@@ -159,10 +192,10 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
         credentials: "same-origin",
         body: JSON.stringify({
           username,
-          pinned: selected.map((fullName) => ({
+          pinned: chosen.map((fullName) => ({
             fullName,
-            story: (stories[fullName] ?? "").slice(0, STORY_LIMIT),
-            demoUrl: demoUrls[fullName]?.trim() || null,
+            story: (stories[repoKey(fullName)] ?? "").slice(0, STORY_LIMIT),
+            demoUrl: demoUrls[repoKey(fullName)]?.trim() || null,
           })),
         }),
       });
@@ -180,16 +213,24 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
       };
       if (!response.ok) throw new Error(data.error ?? "Could not save your profile. Please try again.");
 
-      const savedPins = data.saved?.pinned ?? [];
-      if (savedPins.length !== selected.length) {
-        throw new Error(`Only ${savedPins.length} of ${selected.length} projects were saved. Please try again.`);
+      const savedPins = uniquePinned((data.saved?.pinned ?? []).map((item) => item.fullName));
+      if (savedPins.length !== chosen.length) {
+        throw new Error(`Only ${savedPins.length} of ${chosen.length} projects were saved. Please try again.`);
       }
 
       // Adopt the server's canonical names so the next save matches exactly.
-      setSelected(savedPins.map((item) => item.fullName));
+      const canonical = new Map(repos.map((repo) => [repoKey(repo.fullName), repo.fullName]));
+      setSelected(savedPins.map((name) => canonical.get(repoKey(name)) ?? name));
       setStories((current) => {
         const next: Record<string, string> = {};
-        for (const item of savedPins) next[item.fullName] = current[item.fullName] ?? "";
+        for (const name of savedPins) next[repoKey(name)] = current[repoKey(name)] ?? "";
+        return next;
+      });
+      setDemoUrls((current) => {
+        const next: Record<string, string> = {};
+        for (const name of savedPins) {
+          if (current[repoKey(name)]) next[repoKey(name)] = current[repoKey(name)];
+        }
         return next;
       });
       setJustSaved(true);
@@ -318,8 +359,9 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
 
       <div className="space-y-3">
         {visibleRepos.map((repo, i) => {
-          const isSelected = selected.includes(repo.fullName);
-          const story = stories[repo.fullName] ?? "";
+          const key = repoKey(repo.fullName);
+          const isSelected = selectedKeys.has(key);
+          const story = stories[key] ?? "";
           const rank = scoreRank.get(repo.fullName.toLowerCase());
           const isPick = rank !== undefined && rank < 4;
           return (
@@ -363,7 +405,7 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                         <div className="relative">
                           <textarea
                             value={story}
-                            onChange={(event) => setStories((current) => ({ ...current, [repo.fullName]: event.target.value.slice(0, STORY_LIMIT) }))}
+                            onChange={(event) => setStories((current) => ({ ...current, [key]: event.target.value.slice(0, STORY_LIMIT) }))}
                             placeholder="One line: what did you ship, and why does it matter?"
                             rows={2}
                             maxLength={STORY_LIMIT}
@@ -378,8 +420,8 @@ export function ProfileEditor({ initialUsername, canEdit }: { initialUsername: s
                         <label className="block">
                           <span className="label">Live demo URL (optional)</span>
                           <input
-                            value={demoUrls[repo.fullName] ?? ""}
-                            onChange={(event) => setDemoUrls((current) => ({ ...current, [repo.fullName]: event.target.value }))}
+                            value={demoUrls[key] ?? ""}
+                            onChange={(event) => setDemoUrls((current) => ({ ...current, [key]: event.target.value }))}
                             placeholder="https://your-demo.vercel.app"
                             disabled={!editable}
                             aria-label={`Live demo URL for ${repo.name}`}

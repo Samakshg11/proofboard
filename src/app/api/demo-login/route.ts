@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE, signSession } from "@/lib/session";
+import { appOrigin, SESSION_COOKIE, signSession } from "@/lib/session";
 
 export async function GET(request: Request) {
   // Demo login is on by default so the validation cohort can try the editor
@@ -13,7 +13,11 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Invalid username" }, { status: 400 });
   }
 
-  const response = NextResponse.redirect(new URL(`/dashboard?username=${username}`, process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"));
+  // Stay on the host that served the request so the session cookie and the
+  // redirect target always share an origin.
+  const response = NextResponse.redirect(
+    new URL(`/dashboard?username=${username}`, appOrigin(request)),
+  );
   response.cookies.set(SESSION_COOKIE, signSession(username), {
     httpOnly: true,
     sameSite: "lax",

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { githubAuthUrl, newState, STATE_COOKIE } from "@/lib/session";
+import { appOrigin, githubAuthUrl, newState, STATE_COOKIE } from "@/lib/session";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const origin = appOrigin(request);
   const state = newState();
-  const url = githubAuthUrl(state);
+  const url = githubAuthUrl(state, origin);
 
   if (!url) {
-    return NextResponse.redirect(new URL("/?error=oauth-not-configured", process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"));
+    return NextResponse.redirect(new URL("/?error=oauth-not-configured", origin));
   }
 
   const response = NextResponse.redirect(url);

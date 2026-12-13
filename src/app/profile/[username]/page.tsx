@@ -14,6 +14,10 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { computeStats, selectRepos, toProject } from "@/lib/transform";
 
+// Curated pins and GitHub activity change outside the build. Without this the
+// App Router can serve a cached pre-save render from the full route cache.
+export const dynamic = "force-dynamic";
+
 type Props = { params: Promise<{ username: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

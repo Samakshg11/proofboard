@@ -3,16 +3,24 @@ import { ArrowUpRight, LogOut } from "lucide-react";
 import { ProfileEditor } from "@/components/ProfileEditor";
 import { ApplicationsBoard } from "@/components/ApplicationsBoard";
 import { Analytics } from "@/components/Analytics";
+import { AuthNotice } from "@/components/AuthNotice";
+import { ProfileLookup } from "@/components/ProfileLookup";
 import { Reveal } from "@/components/Reveal";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { sessionUser } from "@/lib/session";
 
-export default async function Dashboard() {
+export default async function Dashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; username?: string }>;
+}) {
+  const params = await searchParams;
   const user = await sessionUser();
   if (!user) {
     return (
       <>
+        <AuthNotice error={params.error} />
         <SiteHeader />
         <main className="relative flex flex-1 items-center justify-center px-6 py-24">
           <div className="w-full max-w-lg border-t border-white/[0.14] pt-6">
@@ -24,6 +32,7 @@ export default async function Dashboard() {
             <a href="/api/auth/github" className="btn btn-primary mt-7">
               Continue with GitHub <ArrowUpRight size={14} />
             </a>
+            <ProfileLookup defaultValue={params.username ?? ""} />
           </div>
         </main>
         <SiteFooter />
@@ -35,6 +44,7 @@ export default async function Dashboard() {
 
   return (
     <>
+      <AuthNotice error={params.error} />
       <SiteHeader username={user ?? undefined} />
       <main className="relative flex-1">
         <div className="page-glow pointer-events-none absolute inset-x-0 top-0 h-[420px]" />

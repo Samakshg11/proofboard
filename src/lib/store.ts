@@ -22,7 +22,12 @@ export type Application = {
 export type ViewEvent = { username: string; createdAt: string; referrer: string | null };
 
 const hasDatabase = () => Boolean(process.env.DATABASE_URL || process.env.DIRECT_URL);
-const DATA_DIR = process.env.VERCEL ? path.join("/tmp", "proofboard-data") : path.join(process.cwd(), "data");
+// Only serverless production gets the writable /tmp fallback. `vercel env
+// pull` puts VERCEL=1 in .env.local, which used to make local `next dev` write
+// to /tmp too — saves then vanished on reboot and the editor read a different
+// file than the repo's data/ directory.
+const useTempStore = process.env.VERCEL === "1" && process.env.NODE_ENV === "production";
+const DATA_DIR = useTempStore ? path.join("/tmp", "proofboard-data") : path.join(process.cwd(), "data");
 const PROFILES_FILE = path.join(DATA_DIR, "profiles.json");
 const APPLICATIONS_FILE = path.join(DATA_DIR, "applications.json");
 const VIEWS_FILE = path.join(DATA_DIR, "views.json");
@@ -63,6 +68,60 @@ async function writeJson<T>(file: string, value: T) {
 
 const normalize = (username: string) => username.trim().toLowerCase();
 
+const MAX_PINNED = 4;
+const FULL_NAME = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const repoKey = (fullName: string) => fullName.trim().toLowerCase();
+
+/**
+ * Pins arrive from the browser, so they may be duplicated, differently cased
+ * than GitHub's canonical `Owner/repo`, or contain junk. Clean them once here
+ * and every reader (editor, public profile, directory) gets the same four.
+ */
+function cleanPinned(pinned: PinnedProject[]): PinnedProject[] {
+  const seen = new Set<string>();
+  const clean: PinnedProject[] = [];
+  for (const item of pinned) {
+    const fullName = item.fullName?.trim();
+    if (!fullName || !FULL_NAME.test(fullName)) continue;
+    const key = repoKey(fullName);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    clean.push({
+      fullName,
+      story: (item.story ?? "").slice(0, 280),
+      demoUrl: item.demoUrl?.trim() || null,
+    });
+    if (clean.length >= MAX_PINNED) break;
+  }
+  return clean;
+}
+
+function fullNameFromRepoUrl(repoUrl: string | null | undefined): string {
+  if (!repoUrl) return "";
+  return repoUrl
+    .replace(/^https?:\/\/github\.com\//i, "")
+    .replace(/^github\.com\//i, "")
+    .replace(/\/+$/, "")
+    .trim();
+}
+
+type ProjectRow = {
+  repoUrl: string | null;
+  story: string | null;
+  description: string;
+  demoUrl: string | null;
+};
+
+function pinnedFromRows(rows: ProjectRow[]): PinnedProject[] {
+  return cleanPinned(
+    rows.map((project) => ({
+      fullName: fullNameFromRepoUrl(project.repoUrl),
+      story: project.story ?? project.description ?? "",
+      demoUrl: project.demoUrl ?? null,
+    })),
+  );
+}
+
 /* ---------- curated proof profiles ---------- */
 
 export async function getSavedProfile(username: string): Promise<SavedProfile | null> {
@@ -70,16 +129,17 @@ export async function getSavedProfile(username: string): Promise<SavedProfile | 
     try {
       const user = await prisma.user.findFirst({
         where: { username: { equals: username, mode: "insensitive" } },
-        include: { projects: { where: { pinned: true }, orderBy: { createdAt: "asc" } } },
+        include: {
+          projects: {
+            where: { pinned: true },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          },
+        },
       });
       if (!user) return null;
       return {
         username: user.username,
-        pinned: user.projects.map((project) => ({
-          fullName: project.repoUrl?.replace("https://github.com/", "") ?? "",
-          story: project.story ?? project.description ?? "",
-          demoUrl: project.demoUrl ?? null,
-        })),
+        pinned: pinnedFromRows(user.projects),
         updatedAt: user.updatedAt.toISOString(),
       };
     } catch (error) {
@@ -91,30 +151,38 @@ export async function getSavedProfile(username: string): Promise<SavedProfile | 
   return key ? all[key] : null;
 }
 
+async function ensureUser(username: string) {
+  // GitHub logins are case-insensitive. Find the existing row first so a
+  // differently-cased session never creates a second profile.
+  const existing = await prisma.user.findFirst({
+    where: { username: { equals: username, mode: "insensitive" } },
+    select: { id: true, username: true },
+  });
+  const canonical = existing?.username ?? username.trim().toLowerCase();
+  return prisma.user.upsert({
+    where: { username: canonical },
+    create: { username: canonical, githubId: canonical, name: canonical },
+    update: {},
+  });
+}
+
 export async function saveSavedProfile(username: string, pinned: PinnedProject[]): Promise<SavedProfile> {
-  const record: SavedProfile = { username, pinned, updatedAt: new Date().toISOString() };
+  const clean = cleanPinned(pinned);
+  const record: SavedProfile = { username, pinned: clean, updatedAt: new Date().toISOString() };
 
   if (hasDatabase()) {
-    // GitHub logins are case-insensitive. Find the existing row first so a
-    // differently-cased session never creates a second profile.
-    const existing = await prisma.user.findFirst({
-      where: { username: { equals: username, mode: "insensitive" } },
-      select: { id: true, username: true },
-    });
-    const canonical = existing?.username ?? username.trim().toLowerCase();
-    const user = await prisma.user.upsert({
-      where: { username: canonical },
-      create: { username: canonical, githubId: canonical, name: canonical },
-      update: {},
-    });
+    const user = await ensureUser(username);
 
     // Write inside an interactive transaction: this works on Supabase's
     // session pooler and guarantees the profile never ends up half-saved.
     await prisma.$transaction(async (tx) => {
       await tx.project.deleteMany({ where: { userId: user.id } });
-      if (pinned.length) {
+      if (clean.length) {
+        // createdAt is explicit so reads keep the curator's order even when
+        // several rows are inserted in the same millisecond.
+        const now = Date.now();
         await tx.project.createMany({
-          data: pinned.map((item, index) => ({
+          data: clean.map((item, index) => ({
             userId: user.id,
             title: item.fullName.split("/")[1] ?? item.fullName,
             slug: `${item.fullName.replace(/[^a-z0-9]/gi, "-").toLowerCase()}-${index}`,
@@ -124,6 +192,7 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
             repoUrl: `https://github.com/${item.fullName}`,
             tags: [],
             pinned: true,
+            createdAt: new Date(now + index),
           })),
         });
       }
@@ -132,10 +201,10 @@ export async function saveSavedProfile(username: string, pinned: PinnedProject[]
     // Read the rows back so a caller can never report success for data that
     // did not actually persist.
     const persisted = await prisma.project.count({ where: { userId: user.id, pinned: true } });
-    if (persisted !== pinned.length) {
-      throw new Error(`Saved ${persisted} of ${pinned.length} projects. Please try again.`);
+    if (persisted !== clean.length) {
+      throw new Error(`Saved ${persisted} of ${clean.length} projects. Please try again.`);
     }
-    return { ...record, pinned };
+    return { ...record, username: user.username };
   }
 
   return withLock(PROFILES_FILE, async () => {
@@ -210,16 +279,18 @@ export async function listProfiles(): Promise<SavedProfile[]> {
   if (hasDatabase()) {
     try {
       const users = await prisma.user.findMany({
-        include: { projects: { where: { pinned: true }, orderBy: { createdAt: "asc" } } },
+        include: {
+          projects: {
+            where: { pinned: true },
+            orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          },
+        },
         orderBy: { username: "asc" },
       });
       if (users.length) {
         return users.map((user) => ({
           username: user.username,
-          pinned: user.projects.map((project) => ({
-            fullName: project.repoUrl?.replace("https://github.com/", "") ?? "",
-            story: project.story ?? project.description ?? "",
-          })),
+          pinned: pinnedFromRows(user.projects),
           updatedAt: user.updatedAt.toISOString(),
         }));
       }
@@ -233,7 +304,57 @@ export async function listProfiles(): Promise<SavedProfile[]> {
 
 /* ---------- applications ---------- */
 
+type ApplicationRow = {
+  id: string;
+  company: string;
+  role: string;
+  url: string | null;
+  status: string;
+  deadline: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+function toApplication(row: ApplicationRow, username: string): Application {
+  return {
+    id: row.id,
+    username,
+    company: row.company,
+    role: row.role,
+    url: row.url,
+    status: row.status,
+    // The Prisma schema has no note column yet; the UI never reads it.
+    note: "",
+    deadline: row.deadline ? row.deadline.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+function parseDeadline(value?: string | null): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+async function findUserId(username: string): Promise<string | null> {
+  const user = await prisma.user.findFirst({
+    where: { username: { equals: username, mode: "insensitive" } },
+    select: { id: true },
+  });
+  return user?.id ?? null;
+}
+
 export async function listApplications(username: string): Promise<Application[]> {
+  if (hasDatabase()) {
+    const userId = await findUserId(username);
+    if (!userId) return [];
+    const rows = await prisma.application.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map((row) => toApplication(row, username));
+  }
   const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
   return all.filter((item) => normalize(item.username) === normalize(username)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -242,6 +363,20 @@ export async function createApplication(
   username: string,
   input: Pick<Application, "company" | "role"> & Partial<Pick<Application, "url" | "deadline" | "note" | "status">>,
 ): Promise<Application> {
+  if (hasDatabase()) {
+    const user = await ensureUser(username);
+    const row = await prisma.application.create({
+      data: {
+        userId: user.id,
+        company: input.company,
+        role: input.role,
+        url: input.url ?? null,
+        status: input.status ?? "applied",
+        deadline: parseDeadline(input.deadline),
+      },
+    });
+    return toApplication(row, user.username);
+  }
   const now = new Date().toISOString();
   const record: Application = {
     id: randomUUID(),
@@ -268,6 +403,30 @@ export async function updateApplication(
   id: string,
   patch: Partial<Pick<Application, "company" | "role" | "url" | "status" | "deadline" | "note">>,
 ): Promise<Application | null> {
+  if (hasDatabase()) {
+    const userId = await findUserId(username);
+    if (!userId) return null;
+    const data: {
+      company?: string;
+      role?: string;
+      url?: string | null;
+      status?: string;
+      deadline?: Date | null;
+    } = {};
+    if (patch.company !== undefined) data.company = patch.company;
+    if (patch.role !== undefined) data.role = patch.role;
+    if (patch.url !== undefined) data.url = patch.url;
+    if (patch.status !== undefined) data.status = patch.status;
+    if (patch.deadline !== undefined) data.deadline = parseDeadline(patch.deadline);
+    if (!Object.keys(data).length) {
+      const existing = await prisma.application.findFirst({ where: { id, userId } });
+      return existing ? toApplication(existing, username) : null;
+    }
+    const result = await prisma.application.updateMany({ where: { id, userId }, data });
+    if (!result.count) return null;
+    const row = await prisma.application.findFirst({ where: { id, userId } });
+    return row ? toApplication(row, username) : null;
+  }
   return withLock(APPLICATIONS_FILE, async () => {
     const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
     const index = all.findIndex((item) => item.id === id && normalize(item.username) === normalize(username));
@@ -280,6 +439,12 @@ export async function updateApplication(
 }
 
 export async function deleteApplication(username: string, id: string): Promise<boolean> {
+  if (hasDatabase()) {
+    const userId = await findUserId(username);
+    if (!userId) return false;
+    const result = await prisma.application.deleteMany({ where: { id, userId } });
+    return result.count > 0;
+  }
   return withLock(APPLICATIONS_FILE, async () => {
     const all = await readJson<Application[]>(APPLICATIONS_FILE, []);
     const next = all.filter((item) => !(item.id === id && normalize(item.username) === normalize(username)));
@@ -292,6 +457,16 @@ export async function deleteApplication(username: string, id: string): Promise<b
 /* ---------- profile views ---------- */
 
 export async function recordView(username: string, referrer: string | null): Promise<void> {
+  if (hasDatabase()) {
+    try {
+      await prisma.profileView.create({
+        data: { username: normalize(username), referrer },
+      });
+      return;
+    } catch (error) {
+      console.error("[store] database view write failed:", error instanceof Error ? error.message.slice(0, 300) : String(error));
+    }
+  }
   await withLock(VIEWS_FILE, async () => {
     const all = await readJson<ViewEvent[]>(VIEWS_FILE, []);
     all.push({ username: normalize(username), referrer, createdAt: new Date().toISOString() });
@@ -300,6 +475,21 @@ export async function recordView(username: string, referrer: string | null): Pro
 }
 
 export async function getViews(username: string): Promise<ViewEvent[]> {
+  if (hasDatabase()) {
+    try {
+      const rows = await prisma.profileView.findMany({
+        where: { username: { equals: normalize(username), mode: "insensitive" } },
+        select: { username: true, referrer: true, createdAt: true },
+      });
+      return rows.map((row) => ({
+        username: row.username,
+        referrer: row.referrer,
+        createdAt: row.createdAt.toISOString(),
+      }));
+    } catch (error) {
+      console.error("[store] database view read failed:", error instanceof Error ? error.message.slice(0, 300) : String(error));
+    }
+  }
   const all = await readJson<ViewEvent[]>(VIEWS_FILE, []);
   return all.filter((item) => normalize(item.username) === normalize(username));
 }

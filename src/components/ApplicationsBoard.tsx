@@ -34,6 +34,7 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [authExpired, setAuthExpired] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -42,6 +43,10 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
         fetch("/api/applications"),
         fetch("/api/reminders"),
       ]);
+      if (appsResponse.status === 401 || remindersResponse.status === 401) {
+        setAuthExpired(true);
+        return;
+      }
       if (!appsResponse.ok) throw new Error("Could not load applications");
       const data = (await appsResponse.json()) as { applications: Application[] };
       setApplications(data.applications);
@@ -71,6 +76,10 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ company: company.trim(), role: role.trim() }),
       });
+      if (response.status === 401) {
+        setAuthExpired(true);
+        return;
+      }
       if (!response.ok) {
         const data = (await response.json()) as { error?: string };
         throw new Error(data.error ?? "Could not add application");
@@ -94,6 +103,10 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, status: next }),
       });
+      if (response.status === 401) {
+        setAuthExpired(true);
+        return;
+      }
       if (!response.ok) throw new Error("Could not update status");
       await load();
     } catch (error) {
@@ -110,6 +123,10 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
     setMessage("");
     try {
       const response = await fetch(`/api/applications?id=${id}`, { method: "DELETE" });
+      if (response.status === 401) {
+        setAuthExpired(true);
+        return;
+      }
       if (!response.ok) throw new Error("Could not delete application");
       await load();
     } catch (error) {
@@ -128,6 +145,13 @@ export function ApplicationsBoard({ canEdit }: { canEdit: boolean }) {
         </div>
         <span className="label">Pipeline</span>
       </div>
+
+      {authExpired && (
+        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-[14px] text-amber-200">
+          <span>Your session expired. Sign in again to load your applications.</span>
+          <a href="/api/auth/github" className="btn btn-primary pressable">Sign in again</a>
+        </div>
+      )}
 
       <form onSubmit={add} className="surface mt-5 flex flex-wrap items-center gap-2 p-3">
         <label className="min-w-[140px] flex-1">

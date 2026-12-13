@@ -29,10 +29,13 @@ export function etag(value: string) {
   return `"${createHash("sha256").update(value).digest("base64url")}"`;
 }
 
-export function cachedJson(request: Request, body: unknown, maxAge = 60) {
+export function cachedJson(request: Request, body: unknown, _maxAge = 60) {
   const serialized = JSON.stringify(body);
   const tag = etag(serialized);
-  const headers = { ETag: tag, "Cache-Control": `public, max-age=${maxAge}` };
+  // The profile body carries the user's current pins. Letting the browser keep
+  // it for a minute meant a save followed by a reload showed the old selection.
+  // Revalidate every time; the ETag still makes unchanged responses cheap.
+  const headers = { ETag: tag, "Cache-Control": "private, no-cache, must-revalidate" };
   if (request.headers.get("if-none-match") === tag) {
     return new Response(null, { status: 304, headers });
   }
